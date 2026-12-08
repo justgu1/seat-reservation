@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "types": ["node", "jest"],
+    "baseUrl": ".",
+    "paths": { "@seat/*": ["packages/*/src"] }
+  },
+  "include": ["apps/*/test", "packages/*/test"]
+}

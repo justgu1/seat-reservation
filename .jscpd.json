@@ -1,0 +1,6 @@
+{
+  "threshold": 2,
+  "reporters": ["console"],
+  "format": ["typescript", "javascript"],
+  "ignore": ["**/node_modules/**", "**/dist/**", "**/test/**"]
+}

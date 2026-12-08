@@ -2,7 +2,7 @@
 
 O `compose.yaml` da raiz sobe tudo a partir de um clone limpo, com MongoDB, RabbitMQ e nginx próprios, porque a avaliação depende disso. Ele é também o ambiente de desenvolvimento: o projeto é uma exceção ao padrão de usar o `infra-local`. Só `8080` (nginx), `3000` (Grafana) e `127.0.0.1:15672` (painel do RabbitMQ) são publicados no host.
 
-**Ordem de subida**: `mongo` saudável → `migrate` concluído → `api` e `worker`. O `worker` espera também o `rabbitmq` saudável; a `api` não depende dele. O `nginx` espera a `api` saudável, então o `docker compose up -d` só retorna com a API pronta. Ninguém depende da observabilidade. Os serviços de longa duração têm `restart: unless-stopped`, e o `worker` não tem healthcheck.
+**Ordem de subida**: `mongo` saudável → `migrate` concluído → `api` e `worker`. O `worker` espera também o `rabbitmq` saudável; a `api` não depende dele. O `nginx` espera a `api` saudável, e um serviço `gateway-ready`, que termina na hora, espera o `nginx` saudável: assim o `docker compose up -d` só retorna com a API respondendo em `:8080`. Sem ele, o comando retornava antes de o nginx aceitar conexões. Ninguém depende da observabilidade. Os serviços de longa duração têm `restart: unless-stopped`, e o `worker` não tem healthcheck.
 
 **Balanceador**: o nginx acompanha as réplicas com `server api:<porta> resolve` no upstream e não retenta um POST já enviado.
 
