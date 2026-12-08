@@ -2,8 +2,6 @@
   "name": "@seat/api",
   "version": "0.0.0",
   "private": true,
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "dependencies": {
     "@nestjs/common": "11.2.11",
     "@nestjs/core": "11.2.11",

@@ -16,6 +16,7 @@ describe('boot with invalid configuration', () => {
   it.each([
     ['MONGODB_URI is missing', {}, 'MONGODB_URI'],
     ['MONGODB_URI is not a MongoDB URI', { MONGODB_URI: 'http://mongo' }, 'MONGODB_URI'],
+    ['MONGODB_URI names no database', { MONGODB_URI: 'mongodb://mongo' }, 'MONGODB_URI'],
     ['PORT is not a port', { MONGODB_URI: 'mongodb://mongo/db', PORT: 'abc' }, 'PORT'],
   ])('refuses to start when %s', (_case, env, variable) => {
     const result = boot(env);

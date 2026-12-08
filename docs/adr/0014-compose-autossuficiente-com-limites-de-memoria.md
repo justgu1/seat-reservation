@@ -16,6 +16,8 @@ O `compose.yaml` da raiz sobe tudo a partir de um clone limpo, com MongoDB, Rabb
 | `api` (3 réplicas), `worker` (2 réplicas) | 256 MB cada |
 | `otel-collector` | 256 MB |
 | `nginx` | 64 MB |
+| `migrate` (roda e termina) | 256 MB |
+| `gateway-ready` (roda e termina) | 16 MB |
 
 **Desligamento** no `SIGTERM`:
 

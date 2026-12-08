@@ -1,9 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
-import { MongoDBContainer, type StartedMongoDBContainer } from '@testcontainers/mongodb';
+import type { StartedMongoDBContainer } from '@testcontainers/mongodb';
 import request from 'supertest';
 import { createApiApp } from '../src/app';
-
-const MONGO_IMAGE = 'mongo:8.0.38';
+import { startFreezableProxy } from './support/freezable-proxy';
+import { mongoUri, startMongo } from './support/mongo';
 
 describe('health', () => {
   let mongo: StartedMongoDBContainer;
@@ -11,11 +11,8 @@ describe('health', () => {
   const http = () => request(app.getHttpServer() as Parameters<typeof request>[0]);
 
   beforeAll(async () => {
-    mongo = await new MongoDBContainer(MONGO_IMAGE).start();
-    app = await createApiApp({
-      mongodbUri: `${mongo.getConnectionString()}/seat_reservation?directConnection=true`,
-      port: 0,
-    });
+    mongo = await startMongo();
+    app = await createApiApp({ mongodbUri: mongoUri(mongo), port: 0 });
     await app.init();
   }, 180_000);
 
@@ -31,4 +28,18 @@ describe('health', () => {
   it('reports ready while MongoDB answers', async () => {
     await http().get('/health/ready').expect(200, { status: 'ok' });
   });
+
+  it('stops being ready when an open connection to MongoDB stops answering', async () => {
+    const proxy = await startFreezableProxy(mongo.getHost(), mongo.getMappedPort(27017));
+    const partitioned = await createApiApp({ mongodbUri: mongoUri(mongo, proxy.port), port: 0 });
+    await partitioned.init();
+    const server = partitioned.getHttpServer() as Parameters<typeof request>[0];
+    await request(server).get('/health/ready').expect(200);
+
+    proxy.freeze();
+
+    await request(server).get('/health/ready').timeout(5000).expect(503);
+    proxy.close();
+    await partitioned.close();
+  }, 30_000);
 });

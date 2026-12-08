@@ -1,22 +1,9 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
-// core não conhece framework, banco, fila, telemetria nem os outros pacotes (ADR 0004 e 0009).
-const OUTSIDE_CORE = [
-  '@nestjs/*',
-  'mongodb',
-  'amqplib',
-  '@opentelemetry/*',
-  '@seat/infra',
-  '@seat/api',
-  '@seat/worker',
-  '**/infra/**',
-  '**/apps/**',
-];
-
-const restrictImports = (files, group, message) => ({
+const restrictImports = (files, pattern) => ({
   files,
-  rules: { 'no-restricted-imports': ['error', { patterns: [{ group, message }] }] },
+  rules: { 'no-restricted-imports': ['error', { patterns: [pattern] }] },
 });
 
 export default tseslint.config(
@@ -33,7 +20,7 @@ export default tseslint.config(
     },
     rules: {
       '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
-      // O NestJS tipa objetos de opções como classes.
+      // NestJS types option objects as classes.
       '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
     },
   },
@@ -47,7 +34,7 @@ export default tseslint.config(
       'max-params': ['error', 4],
     },
   },
-  // Um `describe` agrupa casos; o limite por função vale para o código.
+  // A `describe` groups cases; the per-function limit is for code.
   { files: ['**/test/**'], rules: { 'max-lines-per-function': 'off' } },
   {
     files: ['**/*.js'],
@@ -62,10 +49,13 @@ export default tseslint.config(
       },
     },
   },
-  restrictImports(['packages/core/**'], OUTSIDE_CORE, 'core é TypeScript puro.'),
-  restrictImports(
-    ['packages/infra/**'],
-    ['@seat/api', '@seat/worker', '**/apps/**'],
-    'infra não usa apps.',
-  ),
+  // core is plain TypeScript: only relative and node: imports (ADR 0004 and 0009).
+  restrictImports(['packages/core/src/**'], {
+    regex: '^(?!\\.{1,2}(/|$)|node:)|/(infra|apps)/',
+    message: 'core is plain TypeScript.',
+  }),
+  restrictImports(['packages/infra/**'], {
+    group: ['@seat/api', '@seat/worker', '**/apps/**'],
+    message: 'infra does not use apps.',
+  }),
 );

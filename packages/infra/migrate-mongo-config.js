@@ -1,7 +1,7 @@
 const { join } = require('node:path');
+const { loadMongoUri } = require('./dist/config');
 
-const url = process.env.MONGODB_URI;
-if (!url) throw new Error('Invalid configuration: MONGODB_URI is required');
+const url = loadMongoUri(process.env);
 
 module.exports = {
   mongodb: { url, databaseName: new URL(url).pathname.slice(1) },

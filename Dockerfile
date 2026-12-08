@@ -13,7 +13,7 @@ COPY packages packages
 COPY apps apps
 RUN npm run build
 
-# Uma imagem só: api, worker e migrate mudam apenas o command (ADR 0009).
+# One image: api, worker and migrate differ only in their command (ADR 0009).
 FROM manifests
 ENV NODE_ENV=production
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force

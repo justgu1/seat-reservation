@@ -1,2 +1,2 @@
-export { loadApiConfig, type ApiConfig } from './config';
+export { loadApiConfig, loadMongoUri, type ApiConfig } from './config';
 export { createMongoClient, isMongoReachable } from './mongo';

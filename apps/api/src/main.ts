@@ -7,7 +7,7 @@ async function main(): Promise<void> {
   const app = await createApiApp(config);
   app.enableShutdownHooks();
   const server = (await app.listen(config.port)) as Server;
-  // Maior que o do nginx: quem fecha a conexão ociosa é o balanceador, não a API.
+  // Longer than nginx keeps it: the balancer closes idle connections, not the API.
   server.keepAliveTimeout = 65_000;
 }
 

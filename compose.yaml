@@ -11,7 +11,7 @@ services:
     command: ['--replSet', 'rs0', '--bind_ip_all', '--wiredTigerCacheSizeGB', '0.5']
     volumes:
       - mongo-data:/data/db
-    # Inicia o replica set na primeira vez e só fica saudável com o nó primário (ADR 0003).
+    # Initiates the replica set once; healthy only with a primary (ADR 0003).
     healthcheck:
       test:
         - CMD
@@ -28,7 +28,7 @@ services:
     mem_limit: 1g
     restart: unless-stopped
 
-  # Roda uma vez e termina; api só sobe se ele terminar com sucesso (ADR 0011).
+  # Runs once and exits; api only starts if it succeeds (ADR 0011).
   migrate:
     <<: *app
     build: .
@@ -82,8 +82,8 @@ services:
     mem_limit: 64m
     restart: unless-stopped
 
-  # O `up -d` só espera a saúde de quem é dependência de alguém: este serviço faz o
-  # comando retornar apenas com a API respondendo em :8080.
+  # `up -d` only waits for the health of services something depends on: this one makes
+  # the command return only once the API answers on :8080.
   gateway-ready:
     image: nginx:1.30.7-alpine
     entrypoint: ['true']
