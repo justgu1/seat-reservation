@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTÓTIPO: dashboard Grafana</title>
+<!-- PROTÓTIPO DESCARTÁVEL (issue #9). Três layouts do dashboard, ?variant=D|A|B|C&cenario=normal|pico|worker|rabbit.
+     Dados SIMULADOS. A etiqueta de cada painel diz o tipo de painel do Grafana que o implementaria. -->
+<style>
+:root{--bg:#08090b;--panel:#1d2128;--line:#434a57;--text:#d8d9da;--muted:#8e8e99;
+--s1:#3987e5;--s2:#199e70;--s3:#c98500;--s4:#008300;--s5:#9085e9;--s6:#e66767;
+--good:#0ca30c;--warn:#fab219;--crit:#d03b3b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:13px system-ui,sans-serif;padding:10px 10px 90px}
+header{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+h1{font-size:15px;margin:0}
+.fake{color:var(--warn);border:1px solid var(--warn);border-radius:3px;padding:1px 6px;font-size:11px}
+button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer}
+button.on{border-color:var(--s1);background:#1f3350}
+.grid{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:8px;align-items:stretch}
+.row{grid-column:span 24;font-weight:600;border-bottom:1px solid var(--line);padding:8px 0 3px}
+.p{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:6px 8px;min-width:0;overflow:hidden}
+.p h3{margin:0 0 4px;font-size:12px;display:flex;justify-content:space-between;gap:6px}
+.p h3 small{color:var(--muted);font-weight:400;white-space:nowrap}
+.stat{font-size:30px;font-weight:600;line-height:1.2}
+.sub{color:var(--muted);font-size:11px}
+svg{display:block;width:100%;overflow:visible}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:2px;vertical-align:middle;margin-right:4px}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid var(--line);padding:3px 6px;text-align:right;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--muted);font-weight:500}
+.log{font:11px ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--line);padding:2px 0}
+a{color:#6ea8fe}
+.bar{display:grid;grid-template-columns:minmax(90px,45%) 1fr 48px;gap:6px;align-items:center;margin:3px 0;font-size:11px}
+.bar b{display:block;height:12px;border-radius:0 4px 4px 0;background:var(--s1)}
+.pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px}
+.stage{display:flex;flex-direction:column;gap:8px;position:relative;min-width:0}
+.stage>.head{font-weight:700;font-size:14px;padding:6px 8px;border-top:3px solid var(--good);background:var(--panel)}
+.stage.bad>.head{border-color:var(--crit)}
+.stage:not(:last-child)>.head::after{content:"→";position:absolute;right:-15px;color:var(--muted)}
+#switch{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#fff;color:#111;border-radius:30px;
+padding:6px 10px;box-shadow:0 4px 18px #000a;display:flex;gap:12px;align-items:center;white-space:nowrap;z-index:5}
+#switch button{background:#111;color:#fff;border-radius:50%;width:28px;height:28px;padding:0}
+#tip{position:fixed;pointer-events:none;background:#000e;border:1px solid var(--line);border-radius:4px;padding:6px 8px;font-size:11px;display:none;z-index:9}
+@media(max-width:900px){.grid>*{grid-column:span 24!important}.pipe{grid-template-columns:1fr}}
+/* variante D: tela única */
+body.fit{height:100vh;overflow:hidden;display:flex;flex-direction:column;padding:6px 8px}
+body.fit header{margin-bottom:6px}
+body.fit #app{flex:1;min-height:0;display:grid;gap:6px;grid-template-rows:auto minmax(0,1.7fr) minmax(0,1.05fr) minmax(0,.7fr)}
+body.fit #switch{top:4px;bottom:auto;left:auto;right:8px;transform:none;padding:3px 8px}
+.fit .p{display:flex;flex-direction:column;min-height:0;padding:4px 7px}
+.fit .p h3{margin-bottom:2px}
+.fit svg{flex:1 1 0;height:0;min-height:0}
+.fit .legend{font-size:10px;gap:7px}
+.fit .stat{font-size:24px}
+.fit td,.fit th{padding:1px 6px}
+.fit .log{padding:0}
+.fit .bar{margin:1px 0}
+.fit .bar b{height:9px}
+.totals{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,2.4fr);gap:6px}
+.fit .pipe{gap:14px;min-height:0}
+.fit .stage{gap:6px;min-height:0}
+.fit .stage>.head{padding:2px 8px;font-size:13px}
+.fit .stage>.p{flex:1 1 0}
+.fit .stage>.p.auto{flex:0 0 auto}
+.band{display:grid;gap:6px;min-height:0}
+@media(max-width:900px){body.fit{height:auto;overflow:auto;display:block}body.fit #app{display:flex;flex-direction:column}.totals,.band{grid-template-columns:1fr!important}.fit svg{flex:none;height:80px}}
+/* separação entre cards */
+.grid{gap:10px}
+.p{border-radius:6px;box-shadow:0 2px 6px #000a}
+.p h3{border-bottom:1px solid var(--line);padding-bottom:3px}
+.stage{background:#111419;border:1px solid #2c313b;border-radius:8px;padding:5px}
+.stage:not(:last-child)>.head::after{right:-16px}
+.stage>.head{border-radius:4px}
+.totals,.band{gap:10px}
+body.fit #app{gap:12px}
+.fit .stage{gap:7px}
+.tri{display:flex;gap:4px;justify-content:space-between}
+.tri small{display:block;color:var(--muted);font-size:10px}
+.tri b{font-size:19px;white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+  <h1>Seat Reservation</h1>
+  <span class="fake">PROTÓTIPO · dados simulados</span>
+  <span class="sub">últimos 5 min · cenário:</span>
+  <span id="scen"></span>
+</header>
+<main id="app"></main>
+<div id="switch"><button id="prev">‹</button><span id="vname"></span><button id="next">›</button></div>
+<div id="tip"></div>
+<script>
+const V={D:'B em tela única (candidata)',A:'Linhas por tema (clássico RED)',B:'Jornada da Reservation',C:'Uma tela só (apresentação)'};
+const S={normal:'normal',pico:'pico de carga',worker:'workers caídos',rabbit:'RabbitMQ fora'};
+const ROUTES=['POST /events','GET /events/:id','PATCH /events/:id','GET /events/:id/seats','POST /events/:id/reservations','GET /reservations/:id'];
+const q=new URLSearchParams(location.search);
+let variant=V[q.get('variant')]?q.get('variant'):'D', cen=S[q.get('cenario')]?q.get('cenario'):'normal';
+
+/* ---------- dados simulados ---------- */
+const N=60;
+const wave=(base,amp,seed)=>Array.from({length:N},(_,i)=>Math.max(0,base+amp*Math.sin(i/4+seed)+amp*.5*Math.sin(i*1.7+seed*3)));
+const during=(i)=>i>=25&&i<45;
+function data(){
+  const load=Array.from({length:N},(_,i)=>cen==='pico'?1+2.5*Math.max(0,Math.min(1,(i-15)/20)):1);
+  const mul=(a)=>a.map((v,i)=>v*load[i]);
+  const down=cen==='worker'||cen==='rabbit';
+  const rate=ROUTES.map((_,r)=>mul(wave([2,30,1,13,8,6][r],[.5,5,.3,3,2,1][r],r)));
+  const p95=ROUTES.map((_,r)=>wave([60,18,40,45,120,15][r],[8,3,6,9,20,3][r],r+2).map((v,i)=>v*(1+(load[i]-1)*.9)));
+  const created=mul(wave(7,1.5,1));
+  const stopped=(a)=>a.map((v,i)=>down&&during(i)?0:v);
+  const confirmed=stopped(created.map(v=>v*.82)), cancelled=stopped(created.map(v=>v*.12));
+  const depth=Array.from({length:N},(_,i)=>cen==='worker'&&during(i)?(i-24)*35:cen==='pico'?Math.max(0,(load[i]-2.2)*90):1+(i%3));
+  const outbox=Array.from({length:N},(_,i)=>cen==='rabbit'&&during(i)?(i-24)*35:i%2);
+  const age=outbox.map((v,i)=>cen==='rabbit'&&during(i)?(i-24)*5:.3);
+  const consumers=Array.from({length:N},(_,i)=>down&&during(i)?0:2);
+  const conf95=Array.from({length:N},(_,i)=>down&&i>=45&&i<50?45:cen==='pico'?.8+load[i]*.9:.9+.1*Math.sin(i));
+  const errs={SEAT_UNAVAILABLE:mul(wave(1.2,.5,2)),VERSION_MISMATCH:wave(.1,.08,4),IDEMPOTENCY_KEY_IN_PROGRESS:wave(.15,.1,5),VALIDATION_ERROR:wave(.05,.04,6)};
+  const pay={approved:confirmed,declined:cancelled,transient_failure:stopped(created.map(v=>v*.07)),error:stopped(wave(.05,.05,7))};
+  const alerts=[];
+  const peak=cen!=='normal';
+  if(cen==='worker')alerts.push('Fila payment sem consumidor');
+  if(cen==='rabbit')alerts.push('Outbox pendente há mais de 30 s','Fila payment sem consumidor');
+  const reasons={PAYMENT_DECLINED:cancelled.map(v=>v*.85),RETRIES_EXHAUSTED:cancelled.map(v=>v*.15),HOLD_EXPIRED:Array.from({length:N},(_,i)=>down&&i>=45&&i<50?4:0)};
+  const discarded=Array.from({length:N},(_,i)=>down&&i>=45&&i<50?.4:0);
+  const replays=mul(wave(.3,.15,8));
+  const p50=p95.map(a=>a.map(v=>v*.45)), p99=p95.map((a,r)=>a.map((v,i)=>v*(1.7+.15*Math.sin(i/3+r))));
+  const conf50=conf95.map(v=>v*.7), conf99=conf95.map(v=>v*1.5);
+  return {p50,p99,conf50,conf99,reasons,discarded,replays,rate,p95,created,confirmed,cancelled,depth,outbox,age,consumers,conf95,errs,pay,alerts,peak,
+    dlq:wave(0,0,0)};
+}
+let D;
+const last=(a)=>a[N-1], at=(a)=>a[cen==='normal'?N-1:cen==='pico'?50:43];
+const sum=(arrs)=>arrs[0].map((_,i)=>arrs.reduce((t,a)=>t+a[i],0));
+const f=(v)=>v>=100?Math.round(v).toString():v>=10?v.toFixed(0):v.toFixed(1);
+
+/* ---------- painéis ---------- */
+const panel=(w,title,type,body)=>`<section class="p" style="grid-column:span ${w}"><h3>${title}<small>${type}</small></h3>${body}</section>`;
+const stat=(w,title,val,sub,color)=>panel(w,title,'stat',`<div class="stat" style="color:${color||'inherit'}">${val}</div><div class="sub">${sub||''}</div>`);
+let charts=[];
+function ts(w,title,series,unit,h=110){
+  const id=charts.push({series,unit})-1;
+  const max=Math.max(1,...series.flatMap(s=>s.v))*1.1;
+  const path=(v)=>v.map((y,i)=>(i?'L':'M')+(i*500/(N-1)).toFixed(1)+' '+(100-y/max*100).toFixed(1)).join('');
+  const svg=`<svg data-c="${id}" viewBox="0 0 500 100" preserveAspectRatio="none" height="${h}">
+  ${[0,50,100].map(y=>`<line x1="0" x2="500" y1="${y}" y2="${y}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>`).join('')}
+  ${series.map((s,i)=>`<path d="${path(s.v)}" fill="none" stroke="var(--s${i+1})" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join('')}
+  <line class="cross" y1="0" y2="100" stroke="var(--muted)" vector-effect="non-scaling-stroke" visibility="hidden"/></svg>`;
+  const leg=series.length>1?`<div class="legend">${series.map((s,i)=>`<span><i style="background:var(--s${i+1})"></i>${s.n}</span>`).join('')}</div>`:'';
+  return panel(w,title,'time series',`<div class="sub">máx ${f(max/1.1)} ${unit}</div>${svg}${leg}`);
+}
+const named=(arrs)=>arrs.map((v,i)=>({n:ROUTES[i],v}));
+const obj=(o)=>Object.entries(o).map(([n,v])=>({n,v}));
+function bars(w,title,o,unit){
+  const max=Math.max(.1,...Object.values(o).map(at));
+  return panel(w,title,'bar gauge',Object.entries(o).map(([n,v])=>`<div class="bar"><span title="${n}" style="overflow:hidden;text-overflow:ellipsis">${n}</span><span><b style="width:${at(v)/max*100}%"></b></span><span>${f(at(v))}${unit}</span></div>`).join(''));
+}
+const routeTable=(w)=>panel(w,'RED por rota','table',`<table><tr><th>rota</th><th>req/s</th><th>5xx %</th><th>4xx/s</th><th>p50 ms</th><th>p95 ms</th><th>p99 ms</th></tr>${
+  ROUTES.map((r,i)=>`<tr><td>${r}</td><td>${f(at(D.rate[i]))}</td><td style="color:var(--good)">0.0</td><td>${i===4?f(at(D.errs.SEAT_UNAVAILABLE)):i===2?'0.1':'0'}</td><td>${f(at(D.p50[i]))}</td><td>${f(at(D.p95[i]))}</td><td>${f(at(D.p99[i]))}</td></tr>`).join('')}</table>`);
+function alertList(w){
+  const rules=['5xx acima de 1%','p95 acima de 1 s','Mensagem na payment.dlq','Outbox pendente há mais de 30 s','Fila payment sem consumidor'];
+  return panel(w,'Alertas','alert list',rules.map(r=>{const on=D.alerts.includes(r);return `<div style="color:${on?'var(--crit)':'var(--muted)'}">${on?'▲ disparado':'● ok'} · ${r}</div>`}).join(''));
+}
+function logs(w,n=8){
+  const L=[['info','api','POST /events/:id/reservations 201','a91f3c'],['info','worker','reservation PENDING → CONFIRMED','a91f3c'],
+   ['info','api','POST /events/:id/reservations 409 SEAT_UNAVAILABLE','7be210'],['info','worker','payment transient_failure, retry 1','c04d9a'],
+   ['info','worker','reservation PENDING → CANCELLED (PAYMENT_DECLINED)','55ab01'],['info','api','GET /reservations/:id 200','a91f3c'],
+   ['info','worker','reservation PENDING → CONFIRMED','c04d9a'],['info','api','POST /events 201','19dd7e']];
+  if(cen==='rabbit')L.unshift(['warn','worker','outbox publish failed: connection closed','e3b8f2']);
+  if(cen==='worker')L.unshift(['info','worker','SIGTERM recebido, drenando consumo','e3b8f2']);
+  return panel(w,'Logs (clique no trace_id abre o Tempo)','logs · Loki',L.slice(0,n).map(([lv,s,m,t])=>`<div class="log" style="color:${lv==='warn'?'var(--warn)':'inherit'}">${lv} ${s} · ${m} · <a href="#" onclick="return false">trace_id=${t}…</a></div>`).join(''));
+}
+const traces=(w)=>panel(w,'Traces recentes mais lentos','table · Tempo',`<table><tr><th>trace</th><th>raiz</th><th>spans</th><th>duração</th></tr>
+ <tr><td><a href="#">c04d9a</a></td><td>POST …/reservations</td><td>11</td><td>1.9 s (1 retry)</td></tr>
+ <tr><td><a href="#">a91f3c</a></td><td>POST …/reservations</td><td>7</td><td>940 ms</td></tr>
+ <tr><td><a href="#">55ab01</a></td><td>POST …/reservations</td><td>7</td><td>870 ms</td></tr>
+ <tr><td><a href="#">19dd7e</a></td><td>POST /events</td><td>3</td><td>82 ms</td></tr></table>`);
+
+let perc='p95';
+const worst=(a)=>Math.max(...a.map(at));
+const tri=(title,a,b,c,unit)=>panel(1,title,'stat',`<div class="tri">${[['p50',a],['p95',b],['p99',c]].map(([n,v])=>`<div><small>${n}</small><b>${f(v)}</b></div>`).join('')}</div><div class="sub">${unit}</div>`);
+const g=(x)=>`<div class="grid">${x}</div>`;
+const total=()=>sum(D.rate);
+const color=(bad)=>bad?'var(--crit)':'var(--good)';
+
+/* ---------- variantes ---------- */
+function A(){return g(
+  '<div class="row">Saúde</div>'+
+  stat(4,'Requisições',f(at(total())),'req/s')+stat(4,'Erro 5xx','0.0%','alerta > 1%','var(--good)')+
+  stat(4,'p95 geral',f(at(D.p95[4]))+' ms','alerta > 1 s')+stat(4,'Fila payment',f(at(D.depth)),'mensagens',color(at(D.depth)>50))+alertList(8)+
+  '<div class="row">HTTP (RED por rota)</div>'+
+  ts(8,'Taxa por rota',named(D.rate),'req/s')+ts(8,'p95 por rota',named(D.p95),'ms')+ts(8,'4xx por código',obj(D.errs),'/s')+routeTable(24)+
+  '<div class="row">Negócio</div>'+
+  ts(12,'Reservations',[{n:'criadas',v:D.created},{n:'confirmadas',v:D.confirmed},{n:'canceladas',v:D.cancelled}],'/s')+
+  ts(6,'Criação → CONFIRMED (p95)',[{n:'p95',v:D.conf95}],'s')+bars(6,'Conflitos por código',D.errs,'/s')+
+  '<div class="row">Fila, outbox e workers</div>'+
+  ts(6,'Fila payment',[{n:'mensagens',v:D.depth}],'msg')+ts(6,'Outbox pendente (idade)',[{n:'idade',v:D.age}],'s')+
+  ts(6,'Consumidores',[{n:'consumidores',v:D.consumers}],'')+bars(6,'Tentativas de pagamento',D.pay,'/s')+
+  '<div class="row">Logs e traces</div>'+logs(14)+traces(10));}
+
+function B(){
+  const st=(name,bad,items)=>`<div class="stage ${bad?'bad':''}"><div class="head">${bad?'▲ ':'● '}${name}</div>${items}</div>`;
+  const one=(n,v,u)=>ts(24,n,[{n,v}],u,80);
+  const s=(t,v,sub,c)=>stat(24,t,v,sub,c);
+  return `<div class="pipe">`+
+   st('1 · API',false,g(s('Requisições',f(at(total())),'req/s · 5xx 0.0%')+one('p95 POST reserva',D.p95[4],'ms')+bars(24,'Conflitos (4xx)',D.errs,'/s')))+
+   st('2 · Outbox',cen==='rabbit',g(s('Pendentes',f(at(D.outbox)),'mensagens',color(cen==='rabbit'))+one('Idade da mais antiga',D.age,'s')))+
+   st('3 · Fila',cen==='rabbit'||at(D.depth)>50,g(s('Fila payment',f(at(D.depth)),'DLQ: 0',color(at(D.depth)>50))+one('Profundidade',D.depth,'msg')+one('Consumidores',D.consumers,'')))+
+   st('4 · Worker',cen==='worker'||cen==='rabbit',g(s('Pagamentos',f(at(D.pay.approved)),'aprovados/s',color(!at(D.pay.approved)))+bars(24,'Tentativas',D.pay,'/s')+one('Criação → CONFIRMED p95',D.conf95,'s')))+
+   st('5 · Resultado',false,g(s('Criadas',f(at(D.created)),'por segundo')+s('Confirmadas',f(at(D.confirmed)),'por segundo')+s('Canceladas',f(at(D.cancelled)),'por segundo')+one('Confirmadas ao longo do tempo',D.confirmed,'/s')))+
+  `</div>`+g('<div class="row">Detalhe</div>'+routeTable(12)+alertList(12)+logs(14)+traces(10));}
+
+function C(){return g(
+  stat(4,'Criadas',f(at(D.created)),'por segundo')+stat(4,'Confirmadas',f(at(D.confirmed)),'por segundo',color(!at(D.confirmed)))+
+  stat(4,'Canceladas',f(at(D.cancelled)),'por segundo')+stat(4,'Criação → CONFIRMED',f(at(D.conf95))+' s','p95')+alertList(8)+
+  routeTable(12)+ts(6,'Taxa por rota',named(D.rate),'req/s',90)+ts(6,'p95 por rota',named(D.p95),'ms',90)+
+  ts(6,'Reservations',[{n:'criadas',v:D.created},{n:'confirmadas',v:D.confirmed},{n:'canceladas',v:D.cancelled}],'/s',90)+
+  ts(6,'Acúmulo: outbox e fila',[{n:'outbox pendente',v:D.outbox},{n:'fila payment',v:D.depth}],'msg',90)+
+  ts(6,'Consumidores',[{n:'consumidores',v:D.consumers}],'',90)+bars(6,'Conflitos por código',D.errs,'/s')+
+  logs(16,6)+traces(8));}
+
+function VD(){
+  const auto=(h)=>h.replace('class="p"','class="p auto"');
+  const st=(name,bad,items)=>`<div class="stage ${bad?'bad':''}"><div class="head">${bad?'▲ ':'● '}${name}</div>${items}</div>`;
+  const s=(t,v,sub,c)=>auto(stat(24,t,v,sub,c));
+  const pair=(a,b)=>`<div class="band" style="grid-template-columns:1fr 1fr;flex:0 0 auto">${a}${b}</div>`;
+  const line=(t,series,u)=>ts(24,t,series,u,0);
+  const one=(t,v,u)=>line(t,[{n:t,v}],u);
+  const down=cen==='worker'||cen==='rabbit';
+  const count=(a)=>Math.round(a.reduce((t,v)=>t+v*5,0)).toLocaleString('pt-BR');
+  const kpi=(t,a,c)=>stat(1,t,count(a),'agora '+f(at(a))+'/s',c);
+  const totals='<div class="totals">'+
+    kpi('Requisições',total())+stat(1,'Erro 5xx','0.0%','alerta > 1%','var(--good)')+
+    tri('Latência pior rota',worst(D.p50),worst(D.p95),worst(D.p99),'ms')+
+    kpi('Criadas',D.created)+kpi('Confirmadas',D.confirmed,color(!at(D.confirmed)))+
+    kpi('Canceladas',D.cancelled)+tri('Até CONFIRMED',at(D.conf50),at(D.conf95),at(D.conf99),'s')+alertList(1)+'</div>';
+  const pipe='<div class="pipe">'+
+    st('1 · API',false,pair(s('Reservas',f(at(D.rate[4])),'req/s'),s('Replays',f(at(D.replays)),'idempotentes/s'))+
+      line('4xx por código',obj(D.errs).map(x=>({n:x.n+' '+f(at(x.v))+'/s',v:x.v})),'/s'))+
+    st('2 · Outbox',cen==='rabbit',s('Pendentes',f(at(D.outbox)),'mensagens',color(cen==='rabbit'))+
+      one('Pendentes no tempo',D.outbox,'msg')+one('Idade da mais antiga',D.age,'s'))+
+    st('3 · Fila',cen==='rabbit'||at(D.depth)>50,pair(s('Fila payment',f(at(D.depth)),'mensagens',color(at(D.depth)>50)),s('DLQ',f(at(D.dlq)),'mensagens','var(--good)'))+
+      one('Profundidade',D.depth,'msg')+one('Consumidores',D.consumers,''))+
+    st('4 · Worker',down,pair(s('Aprovados',f(at(D.pay.approved)),'/s',color(!at(D.pay.approved))),s('Descartadas',f(at(D.discarded)),'aprovações/s'))+
+      line('Tentativas de pagamento',obj(D.pay),'/s')+line('Criação → CONFIRMED',[{n:'p50',v:D.conf50},{n:'p95',v:D.conf95},{n:'p99',v:D.conf99}],'s'))+
+    st('5 · Resultado',false,line('Reservations',[{n:'criadas',v:D.created},{n:'confirmadas',v:D.confirmed},{n:'canceladas',v:D.cancelled}],'/s')+
+      line('Canceladas por reason',obj(D.reasons),'/s'))+
+    '</div>';
+  const routes='<div class="band" style="grid-template-columns:1.3fr 1fr 1fr">'+routeTable(1)+
+    ts(1,'Taxa por rota',named(D.rate),'req/s',0)+ts(1,perc+' por rota',named(D[perc]),'ms',0)+'</div>';
+  const bottom='<div class="band" style="grid-template-columns:1.6fr 1fr">'+logs(1)+traces(1)+'</div>';
+  return totals+pipe+routes+bottom;
+}
+
+/* ---------- render e controles ---------- */
+function render(){
+  D=data();charts=[];document.body.classList.toggle('fit',variant==='D');
+  history.replaceState(null,'',`?variant=${variant}&cenario=${cen}`);
+  document.getElementById('app').innerHTML={A,B,C,D:VD}[variant]();
+  document.getElementById('vname').textContent=`${variant} · ${V[variant]}`;
+  document.getElementById('scen').innerHTML=Object.entries(S).map(([k,n])=>`<button class="${k===cen?'on':''}" data-s="${k}">${n}</button> `).join('');
+}
+const cycle=(d)=>{const k=Object.keys(V);variant=k[(k.indexOf(variant)+d+k.length)%k.length];render();scrollTo(0,0)};
+document.getElementById('prev').onclick=()=>cycle(-1);
+document.getElementById('next').onclick=()=>cycle(1);
+addEventListener('keydown',e=>{if(e.target.closest('input,select'))return;if(e.key==='ArrowLeft')cycle(-1);if(e.key==='ArrowRight')cycle(1)});
+document.getElementById('scen').onclick=e=>{if(e.target.dataset.s){cen=e.target.dataset.s;render()}};
+const tip=document.getElementById('tip');
+addEventListener('mousemove',e=>{
+  const svg=e.target.closest&&e.target.closest('svg[data-c]');
+  document.querySelectorAll('.cross').forEach(l=>l.setAttribute('visibility','hidden'));
+  if(!svg){tip.style.display='none';return}
+  const r=svg.getBoundingClientRect(),i=Math.max(0,Math.min(N-1,Math.round((e.clientX-r.left)/r.width*(N-1)))),c=charts[svg.dataset.c];
+  const l=svg.querySelector('.cross');l.setAttribute('x1',i*500/(N-1));l.setAttribute('x2',i*500/(N-1));l.setAttribute('visibility','visible');
+  tip.innerHTML=`<div class="sub">-${(N-1-i)*5}s</div>`+c.series.map((s,k)=>`<div><span style="color:var(--s${k+1})">●</span> ${s.n}: <b>${f(s.v[i])}</b> ${c.unit}</div>`).join('');
+  tip.style.display='block';
+  tip.style.left=Math.min(e.clientX+12,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=(e.clientY+12)+'px';
+});
+// o render inicial é feito pelo extra.js
+</script>
+<script src="extra.js"></script>
+</body>
+</html>
