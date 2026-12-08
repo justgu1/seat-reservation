@@ -38,7 +38,6 @@ body.fit.compact #app{gap:8px}
 .compact table{font-size:11px}
 .compact td,.compact th{padding:0 5px}
 .compact .log{font-size:10px}
-body.fit.compact #switch{top:auto;bottom:4px;opacity:.8}
 .scroll{overflow:auto;min-height:0}
 tr.click{cursor:pointer}
 tr.sel td{background:#1f3350}
@@ -49,7 +48,6 @@ tr.sel td{background:#1f3350}
  body.fit.compact{height:auto;overflow:auto}
  body.compact .totals{grid-template-columns:repeat(2,minmax(0,1fr))!important}
  body.compact .totals .p:last-child{grid-column:1/-1!important}
- #switch{display:none!important}
  .scroll,.p{overflow-x:auto}
 }
 </style>`);
@@ -166,15 +164,13 @@ document.querySelector('header').insertAdjacentHTML('beforeend',
 const compacta=()=>tela==='compacta'||(tela==='auto'&&(innerWidth<1600||innerHeight<860));
 render=function(){
   D=data();charts=[];
-  const app=document.getElementById('app'), overview=painel==='visao', small=overview&&variant==='D'&&compacta();
-  document.body.classList.toggle('fit',overview&&variant==='D');
+  const app=document.getElementById('app'), overview=painel==='visao', small=overview&&compacta();
+  document.body.classList.toggle('fit',overview);
   document.body.classList.toggle('compact',small);
-  history.replaceState(null,'',`?painel=${painel}&variant=${variant}&cenario=${cen}&tela=${tela}`);
-  app.innerHTML=painel==='requisicoes'?Requisicoes():painel==='transacoes'?Transacoes():small?VDcompact():{A,B,C,D:VD}[variant]();
-  document.getElementById('switch').style.display=overview?'flex':'none';
-  document.getElementById('tela').style.display=overview&&variant==='D'?'':'none';
-  document.getElementById('vname').textContent=`${variant} · ${V[variant]}`;
-  document.getElementById('perc').style.display=overview&&variant==='D'?'':'none';
+  history.replaceState(null,'',`?painel=${painel}&cenario=${cen}&tela=${tela}`);
+  app.innerHTML=painel==='requisicoes'?Requisicoes():painel==='transacoes'?Transacoes():small?VDcompact():VD();
+  document.getElementById('tela').style.display=overview?'':'none';
+  document.getElementById('perc').style.display=overview?'':'none';
   document.getElementById('nav').innerHTML=Object.entries(P).map(([k,n])=>`<button class="${k===painel?'on':''}" data-p="${k}">${n}</button> `).join('');
   document.getElementById('scen').innerHTML=Object.entries(S).map(([k,n])=>`<button class="${k===cen?'on':''}" data-s="${k}">${n}</button> `).join('');
 };

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PROTÓTIPO: dashboard Grafana</title>
-<!-- PROTÓTIPO DESCARTÁVEL (issue #9). Três layouts do dashboard, ?variant=D|A|B|C&cenario=normal|pico|worker|rabbit.
+<!-- PROTÓTIPO DESCARTÁVEL (issue #9). Layout escolhido (D), ?cenario=normal|pico|worker|rabbit.
      Dados SIMULADOS. A etiqueta de cada painel diz o tipo de painel do Grafana que o implementaria. -->
 <style>
 :root{--bg:#08090b;--panel:#1d2128;--line:#434a57;--text:#d8d9da;--muted:#8e8e99;
@@ -40,16 +40,12 @@ a{color:#6ea8fe}
 .stage>.head{font-weight:700;font-size:14px;padding:6px 8px;border-top:3px solid var(--good);background:var(--panel)}
 .stage.bad>.head{border-color:var(--crit)}
 .stage:not(:last-child)>.head::after{content:"→";position:absolute;right:-15px;color:var(--muted)}
-#switch{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#fff;color:#111;border-radius:30px;
-padding:6px 10px;box-shadow:0 4px 18px #000a;display:flex;gap:12px;align-items:center;white-space:nowrap;z-index:5}
-#switch button{background:#111;color:#fff;border-radius:50%;width:28px;height:28px;padding:0}
 #tip{position:fixed;pointer-events:none;background:#000e;border:1px solid var(--line);border-radius:4px;padding:6px 8px;font-size:11px;display:none;z-index:9}
 @media(max-width:900px){.grid>*{grid-column:span 24!important}.pipe{grid-template-columns:1fr}}
 /* variante D: tela única */
 body.fit{height:100vh;overflow:hidden;display:flex;flex-direction:column;padding:6px 8px}
 body.fit header{margin-bottom:6px}
 body.fit #app{flex:1;min-height:0;display:grid;gap:6px;grid-template-rows:auto minmax(0,1.7fr) minmax(0,1.05fr) minmax(0,.7fr)}
-body.fit #switch{top:4px;bottom:auto;left:auto;right:8px;transform:none;padding:3px 8px}
 .fit .p{display:flex;flex-direction:column;min-height:0;padding:4px 7px}
 .fit .p h3{margin-bottom:2px}
 .fit svg{flex:1 1 0;height:0;min-height:0}
@@ -90,14 +86,12 @@ body.fit #app{gap:12px}
   <span id="scen"></span>
 </header>
 <main id="app"></main>
-<div id="switch"><button id="prev">‹</button><span id="vname"></span><button id="next">›</button></div>
 <div id="tip"></div>
 <script>
-const V={D:'B em tela única (candidata)',A:'Linhas por tema (clássico RED)',B:'Jornada da Reservation',C:'Uma tela só (apresentação)'};
 const S={normal:'normal',pico:'pico de carga',worker:'workers caídos',rabbit:'RabbitMQ fora'};
 const ROUTES=['POST /events','GET /events/:id','PATCH /events/:id','GET /events/:id/seats','POST /events/:id/reservations','GET /reservations/:id'];
 const q=new URLSearchParams(location.search);
-let variant=V[q.get('variant')]?q.get('variant'):'D', cen=S[q.get('cenario')]?q.get('cenario'):'normal';
+let cen=S[q.get('cenario')]?q.get('cenario'):'normal';
 
 /* ---------- dados simulados ---------- */
 const N=60;
@@ -153,10 +147,6 @@ function ts(w,title,series,unit,h=110){
 }
 const named=(arrs)=>arrs.map((v,i)=>({n:ROUTES[i],v}));
 const obj=(o)=>Object.entries(o).map(([n,v])=>({n,v}));
-function bars(w,title,o,unit){
-  const max=Math.max(.1,...Object.values(o).map(at));
-  return panel(w,title,'bar gauge',Object.entries(o).map(([n,v])=>`<div class="bar"><span title="${n}" style="overflow:hidden;text-overflow:ellipsis">${n}</span><span><b style="width:${at(v)/max*100}%"></b></span><span>${f(at(v))}${unit}</span></div>`).join(''));
-}
 const routeTable=(w)=>panel(w,'RED por rota','table',`<table><tr><th>rota</th><th>req/s</th><th>5xx %</th><th>4xx/s</th><th>p50 ms</th><th>p95 ms</th><th>p99 ms</th></tr>${
   ROUTES.map((r,i)=>`<tr><td>${r}</td><td>${f(at(D.rate[i]))}</td><td style="color:var(--good)">0.0</td><td>${i===4?f(at(D.errs.SEAT_UNAVAILABLE)):i===2?'0.1':'0'}</td><td>${f(at(D.p50[i]))}</td><td>${f(at(D.p95[i]))}</td><td>${f(at(D.p99[i]))}</td></tr>`).join('')}</table>`);
 function alertList(w){
@@ -185,42 +175,7 @@ const g=(x)=>`<div class="grid">${x}</div>`;
 const total=()=>sum(D.rate);
 const color=(bad)=>bad?'var(--crit)':'var(--good)';
 
-/* ---------- variantes ---------- */
-function A(){return g(
-  '<div class="row">Saúde</div>'+
-  stat(4,'Requisições',f(at(total())),'req/s')+stat(4,'Erro 5xx','0.0%','alerta > 1%','var(--good)')+
-  stat(4,'p95 geral',f(at(D.p95[4]))+' ms','alerta > 1 s')+stat(4,'Fila payment',f(at(D.depth)),'mensagens',color(at(D.depth)>50))+alertList(8)+
-  '<div class="row">HTTP (RED por rota)</div>'+
-  ts(8,'Taxa por rota',named(D.rate),'req/s')+ts(8,'p95 por rota',named(D.p95),'ms')+ts(8,'4xx por código',obj(D.errs),'/s')+routeTable(24)+
-  '<div class="row">Negócio</div>'+
-  ts(12,'Reservations',[{n:'criadas',v:D.created},{n:'confirmadas',v:D.confirmed},{n:'canceladas',v:D.cancelled}],'/s')+
-  ts(6,'Criação → CONFIRMED (p95)',[{n:'p95',v:D.conf95}],'s')+bars(6,'Conflitos por código',D.errs,'/s')+
-  '<div class="row">Fila, outbox e workers</div>'+
-  ts(6,'Fila payment',[{n:'mensagens',v:D.depth}],'msg')+ts(6,'Outbox pendente (idade)',[{n:'idade',v:D.age}],'s')+
-  ts(6,'Consumidores',[{n:'consumidores',v:D.consumers}],'')+bars(6,'Tentativas de pagamento',D.pay,'/s')+
-  '<div class="row">Logs e traces</div>'+logs(14)+traces(10));}
-
-function B(){
-  const st=(name,bad,items)=>`<div class="stage ${bad?'bad':''}"><div class="head">${bad?'▲ ':'● '}${name}</div>${items}</div>`;
-  const one=(n,v,u)=>ts(24,n,[{n,v}],u,80);
-  const s=(t,v,sub,c)=>stat(24,t,v,sub,c);
-  return `<div class="pipe">`+
-   st('1 · API',false,g(s('Requisições',f(at(total())),'req/s · 5xx 0.0%')+one('p95 POST reserva',D.p95[4],'ms')+bars(24,'Conflitos (4xx)',D.errs,'/s')))+
-   st('2 · Outbox',cen==='rabbit',g(s('Pendentes',f(at(D.outbox)),'mensagens',color(cen==='rabbit'))+one('Idade da mais antiga',D.age,'s')))+
-   st('3 · Fila',cen==='rabbit'||at(D.depth)>50,g(s('Fila payment',f(at(D.depth)),'DLQ: 0',color(at(D.depth)>50))+one('Profundidade',D.depth,'msg')+one('Consumidores',D.consumers,'')))+
-   st('4 · Worker',cen==='worker'||cen==='rabbit',g(s('Pagamentos',f(at(D.pay.approved)),'aprovados/s',color(!at(D.pay.approved)))+bars(24,'Tentativas',D.pay,'/s')+one('Criação → CONFIRMED p95',D.conf95,'s')))+
-   st('5 · Resultado',false,g(s('Criadas',f(at(D.created)),'por segundo')+s('Confirmadas',f(at(D.confirmed)),'por segundo')+s('Canceladas',f(at(D.cancelled)),'por segundo')+one('Confirmadas ao longo do tempo',D.confirmed,'/s')))+
-  `</div>`+g('<div class="row">Detalhe</div>'+routeTable(12)+alertList(12)+logs(14)+traces(10));}
-
-function C(){return g(
-  stat(4,'Criadas',f(at(D.created)),'por segundo')+stat(4,'Confirmadas',f(at(D.confirmed)),'por segundo',color(!at(D.confirmed)))+
-  stat(4,'Canceladas',f(at(D.cancelled)),'por segundo')+stat(4,'Criação → CONFIRMED',f(at(D.conf95))+' s','p95')+alertList(8)+
-  routeTable(12)+ts(6,'Taxa por rota',named(D.rate),'req/s',90)+ts(6,'p95 por rota',named(D.p95),'ms',90)+
-  ts(6,'Reservations',[{n:'criadas',v:D.created},{n:'confirmadas',v:D.confirmed},{n:'canceladas',v:D.cancelled}],'/s',90)+
-  ts(6,'Acúmulo: outbox e fila',[{n:'outbox pendente',v:D.outbox},{n:'fila payment',v:D.depth}],'msg',90)+
-  ts(6,'Consumidores',[{n:'consumidores',v:D.consumers}],'',90)+bars(6,'Conflitos por código',D.errs,'/s')+
-  logs(16,6)+traces(8));}
-
+/* ---------- visão geral (tela grande) ---------- */
 function VD(){
   const auto=(h)=>h.replace('class="p"','class="p auto"');
   const st=(name,bad,items)=>`<div class="stage ${bad?'bad':''}"><div class="head">${bad?'▲ ':'● '}${name}</div>${items}</div>`;
@@ -254,18 +209,7 @@ function VD(){
   return totals+pipe+routes+bottom;
 }
 
-/* ---------- render e controles ---------- */
-function render(){
-  D=data();charts=[];document.body.classList.toggle('fit',variant==='D');
-  history.replaceState(null,'',`?variant=${variant}&cenario=${cen}`);
-  document.getElementById('app').innerHTML={A,B,C,D:VD}[variant]();
-  document.getElementById('vname').textContent=`${variant} · ${V[variant]}`;
-  document.getElementById('scen').innerHTML=Object.entries(S).map(([k,n])=>`<button class="${k===cen?'on':''}" data-s="${k}">${n}</button> `).join('');
-}
-const cycle=(d)=>{const k=Object.keys(V);variant=k[(k.indexOf(variant)+d+k.length)%k.length];render();scrollTo(0,0)};
-document.getElementById('prev').onclick=()=>cycle(-1);
-document.getElementById('next').onclick=()=>cycle(1);
-addEventListener('keydown',e=>{if(e.target.closest('input,select'))return;if(e.key==='ArrowLeft')cycle(-1);if(e.key==='ArrowRight')cycle(1)});
+/* ---------- controles ---------- */
 document.getElementById('scen').onclick=e=>{if(e.target.dataset.s){cen=e.target.dataset.s;render()}};
 const tip=document.getElementById('tip');
 addEventListener('mousemove',e=>{
