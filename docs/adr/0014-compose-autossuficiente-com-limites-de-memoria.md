@@ -1,0 +1,34 @@
+# Compose autossuficiente, com limite só de memória
+
+O `compose.yaml` da raiz sobe tudo a partir de um clone limpo, com MongoDB, RabbitMQ e nginx próprios, porque a avaliação depende disso. Ele é também o ambiente de desenvolvimento: o projeto é uma exceção ao padrão de usar o `infra-local`. Só `8080` (nginx), `3000` (Grafana) e `127.0.0.1:15672` (painel do RabbitMQ) são publicados no host.
+
+**Ordem de subida**: `mongo` saudável → `migrate` concluído → `api` e `worker`. O `worker` espera também o `rabbitmq` saudável; a `api` não depende dele. O `nginx` espera a `api` saudável, então o `docker compose up -d` só retorna com a API pronta. Ninguém depende da observabilidade. Os serviços de longa duração têm `restart: unless-stopped`, e o `worker` não tem healthcheck.
+
+**Balanceador**: o nginx acompanha as réplicas com `server api:<porta> resolve` no upstream e não retenta um POST já enviado.
+
+**Memória** (cerca de 5,3 GB dos 7, valores iniciais a medir com o k6):
+
+| Serviço | Limite |
+|---|---|
+| `mongo` (cache WiredTiger de 0,5 GB) | 1 GB |
+| `tempo` | 768 MB |
+| `rabbitmq`, `prometheus`, `loki`, `grafana` | 512 MB cada |
+| `api` (3 réplicas), `worker` (2 réplicas) | 256 MB cada |
+| `otel-collector` | 256 MB |
+| `nginx` | 64 MB |
+
+**Desligamento** no `SIGTERM`:
+
+- `api`: `/health/ready` passa a `503`, para de aceitar conexões, termina as requisições em andamento e fecha MongoDB e telemetria. `stop_grace_period: 15s`.
+- `worker`: cancela o consumidor, para o relay e a varredura, termina o que está em andamento e fecha as conexões. `stop_grace_period: 30s`.
+
+## Considered Options
+
+- **Usar o `infra-local` em desenvolvimento**: dois modos de subir para manter e explicar.
+- **Limite de CPU por serviço**: com 2 vCPU, uma cota só estrangularia quem está ocupado.
+- **Healthcheck no `worker`**: ele não tem HTTP, e o compose não reinicia um container só por estar unhealthy.
+
+## Consequences
+
+- Sem healthcheck ativo no nginx open source, o `503` não tira a réplica do balanceamento; quem tira é parar de aceitar conexões.
+- Se o prazo de desligamento estourar, a mensagem sem ack é reentregue.
