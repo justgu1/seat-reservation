@@ -51,7 +51,7 @@ Estado final da Reservation com pagamento recusado ou com hold expirado; seus Se
 _Avoid_: recusada, expirada, falha
 
 **Idempotency Key**:
-Identificador escolhido pelo cliente para uma intenção de compra. A mesma chave com o mesmo pedido sempre devolve a mesma Reservation.
+Identificador escolhido pelo cliente para uma intenção de compra. Enquanto a chave for válida, repeti-la com o mesmo pedido devolve a mesma Reservation.
 _Avoid_: request id, chave de deduplicação
 
 **Hold expiration**:
