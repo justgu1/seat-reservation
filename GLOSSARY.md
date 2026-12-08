@@ -50,6 +50,10 @@ _Avoid_: paga, aprovada
 Estado final da Reservation com pagamento recusado, pagamento sem resposta depois de todas as tentativas ou hold expirado; seus Seats voltam a AVAILABLE.
 _Avoid_: recusada, expirada, falha
 
+**Cancellation reason**:
+Por que uma Reservation está CANCELLED: PAYMENT_DECLINED (Payment decline), RETRIES_EXHAUSTED (nenhuma resposta final depois de todas as tentativas) ou HOLD_EXPIRED (Hold expiration).
+_Avoid_: motivo da falha, código de erro
+
 **Idempotency Key**:
 Identificador escolhido pelo cliente para uma intenção de compra. Enquanto a chave for válida, repeti-la com o mesmo pedido devolve a mesma Reservation.
 _Avoid_: request id, chave de deduplicação
