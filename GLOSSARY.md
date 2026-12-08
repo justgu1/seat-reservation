@@ -47,7 +47,7 @@ Estado final da Reservation com pagamento aprovado; seus Seats ficam SOLD.
 _Avoid_: paga, aprovada
 
 **CANCELLED**:
-Estado final da Reservation com pagamento recusado ou com hold expirado; seus Seats voltam a AVAILABLE.
+Estado final da Reservation com pagamento recusado, pagamento sem resposta depois de todas as tentativas ou hold expirado; seus Seats voltam a AVAILABLE.
 _Avoid_: recusada, expirada, falha
 
 **Idempotency Key**:
