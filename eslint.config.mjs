@@ -1,9 +1,26 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
+// Repositories reach collections only through ScopedCollection (ADR 0010).
+const COLLECTION_ONLY_IN_WRAPPER = {
+  name: 'mongodb',
+  importNames: ['Collection'],
+  message: 'Use ScopedCollection: it carries the transaction session.',
+};
+
+const INFRA_NOT_APPS = {
+  group: ['@seat/api', '@seat/worker', '**/apps/**'],
+  message: 'infra does not use apps.',
+};
+
 const restrictImports = (files, pattern) => ({
   files,
-  rules: { 'no-restricted-imports': ['error', { patterns: [pattern] }] },
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      { patterns: [pattern], paths: [COLLECTION_ONLY_IN_WRAPPER] },
+    ],
+  },
 });
 
 export default tseslint.config(
@@ -49,13 +66,33 @@ export default tseslint.config(
       },
     },
   },
+  {
+    files: ['**/*.ts'],
+    // Tests may arrange database state directly.
+    ignores: ['packages/infra/src/mongo/scoped-collection.ts', '**/test/**'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [COLLECTION_ONLY_IN_WRAPPER] }],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.property.name='collection']",
+          message: 'Use ScopedCollection.open: it carries the transaction session.',
+        },
+      ],
+    },
+  },
   // core is plain TypeScript: only relative and node: imports (ADR 0004 and 0009).
   restrictImports(['packages/core/src/**'], {
     regex: '^(?!\\.{1,2}(/|$)|node:)|/(infra|apps)/',
     message: 'core is plain TypeScript.',
   }),
-  restrictImports(['packages/infra/**'], {
-    group: ['@seat/api', '@seat/worker', '**/apps/**'],
-    message: 'infra does not use apps.',
-  }),
+  {
+    ...restrictImports(['packages/infra/**'], INFRA_NOT_APPS),
+    ignores: ['packages/infra/src/mongo/scoped-collection.ts'],
+  },
+  // The wrapper is the one place allowed to import Collection.
+  {
+    files: ['packages/infra/src/mongo/scoped-collection.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [INFRA_NOT_APPS] }] },
+  },
 );

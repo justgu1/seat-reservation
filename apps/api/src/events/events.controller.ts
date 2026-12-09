@@ -1,0 +1,43 @@
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
+import { CreateEvent, type EventView, GetEvent, ListSeats, type SeatView } from '@seat/core';
+import type { Response } from 'express';
+import { parse } from '../http/validation';
+import { eventCreateSchema } from './event-schemas';
+
+interface EventBody {
+  id: string;
+  name: string;
+  startsAt: string;
+  version: number;
+  seats: EventView['seats'];
+}
+
+function toBody(view: EventView, res: Response): EventBody {
+  res.setHeader('ETag', `"${String(view.version)}"`);
+  return { ...view, startsAt: view.startsAt.toISOString() };
+}
+
+@Controller('events')
+export class EventsController {
+  constructor(
+    @Inject(CreateEvent) private readonly createEvent: CreateEvent,
+    @Inject(GetEvent) private readonly getEvent: GetEvent,
+    @Inject(ListSeats) private readonly listSeats: ListSeats,
+  ) {}
+
+  @Post()
+  @HttpCode(201)
+  async create(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return toBody(await this.createEvent.execute(parse(eventCreateSchema, body)), res);
+  }
+
+  @Get(':id')
+  async get(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    return toBody(await this.getEvent.execute(id), res);
+  }
+
+  @Get(':id/seats')
+  seats(@Param('id') id: string): Promise<SeatView[]> {
+    return this.listSeats.execute(id);
+  }
+}

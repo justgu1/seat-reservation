@@ -6,10 +6,21 @@ import {
   Module,
   type OnApplicationShutdown,
 } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
-import { type ApiConfig, createMongoClient } from '@seat/infra';
+import { APP_FILTER, NestFactory } from '@nestjs/core';
+import { CreateEvent, GetEvent, ListSeats } from '@seat/core';
+import {
+  type ApiConfig,
+  createMongoAdapters,
+  createMongoClient,
+  type MongoAdapters,
+} from '@seat/infra';
 import { MongoClient } from 'mongodb';
-import { HealthController } from './health.controller';
+import { JsonLogger } from './logging/json-logger';
+import { ErrorFilter } from './http/error.filter';
+import { EventsController } from './events/events.controller';
+import { HealthController } from './health/health.controller';
+
+const ADAPTERS = Symbol('ADAPTERS');
 
 @Module({})
 export class ApiModule implements OnApplicationShutdown {
@@ -18,8 +29,27 @@ export class ApiModule implements OnApplicationShutdown {
   static forRoot(config: ApiConfig): DynamicModule {
     return {
       module: ApiModule,
-      controllers: [HealthController],
-      providers: [{ provide: MongoClient, useFactory: () => createMongoClient(config.mongodbUri) }],
+      controllers: [HealthController, EventsController],
+      providers: [
+        { provide: MongoClient, useFactory: () => createMongoClient(config.mongodbUri) },
+        { provide: ADAPTERS, useFactory: createMongoAdapters, inject: [MongoClient] },
+        { provide: APP_FILTER, useClass: ErrorFilter },
+        {
+          provide: CreateEvent,
+          useFactory: (a: MongoAdapters) => new CreateEvent(a.unitOfWork, a.events, a.seats, a.ids),
+          inject: [ADAPTERS],
+        },
+        {
+          provide: GetEvent,
+          useFactory: (a: MongoAdapters) => new GetEvent(a.events, a.seats),
+          inject: [ADAPTERS],
+        },
+        {
+          provide: ListSeats,
+          useFactory: (a: MongoAdapters) => new ListSeats(a.events, a.seats),
+          inject: [ADAPTERS],
+        },
+      ],
     };
   }
 
@@ -29,5 +59,5 @@ export class ApiModule implements OnApplicationShutdown {
 }
 
 export function createApiApp(config: ApiConfig): Promise<INestApplication> {
-  return NestFactory.create(ApiModule.forRoot(config), { logger: ['error', 'warn'] });
+  return NestFactory.create(ApiModule.forRoot(config), { logger: new JsonLogger() });
 }

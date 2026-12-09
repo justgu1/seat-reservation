@@ -111,9 +111,7 @@ Mais detalhes: [`docs/adr/`](docs/adr), [`docs/specs/`](docs/specs) e o vocabul�
 Usei o **Claude Code** (Anthropic), em terminal, do planejamento à implementação:
 
 - **Decisões.** A ferramenta levantava opções e alternativas e fazia perguntas; **as decisões foram minhas** e estão registradas nos ADRs, com o que ficou de fora.
-- **Pesquisa.** Versões de bibliotecas e imagens foram pesquisadas por um subagente, com fontes e o que não foi verificado.
+- **Pesquisa.** Versões de bibliotecas e imagens foram pesquisadas por um subagente, com fontes.
 - **Código.** Escrito test-first, com o comando `quality` rodando a cada passo.
 - **Revisão.** Duas revisões independentes por subagentes, uma contra os padrões do repositório e outra contra a spec. Já pegaram erros reais, como um lint que só passava na minha máquina.
 - **Medição.** Conclusões da ferramenta foram conferidas rodando a stack, e algumas mudaram.
-
-Tudo o que está aqui eu li, e consigo explicar e alterar.

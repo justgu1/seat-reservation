@@ -2,8 +2,13 @@ name: seat-reservation
 
 x-app: &app
   image: seat-reservation:local
+  # Optional `.env`: its variables reach the containers (see .env.example).
+  env_file:
+    - path: .env
+      required: false
   environment:
     MONGODB_URI: mongodb://mongo:27017/seat_reservation?replicaSet=rs0
+    SEED_ENABLED: ${SEED_ENABLED:-true}
 
 services:
   mongo:
@@ -28,12 +33,16 @@ services:
     mem_limit: 1g
     restart: unless-stopped
 
-  # Runs once and exits; api only starts if it succeeds (ADR 0011).
+  # Migrations, then the demonstration event. Runs once and exits; api only starts if it succeeds (ADR 0011).
   migrate:
     <<: *app
     build: .
     command:
-      ['node_modules/.bin/migrate-mongo', 'up', '-f', 'packages/infra/migrate-mongo-config.js']
+      - sh
+      - -c
+      - >-
+        node_modules/.bin/migrate-mongo up -f packages/infra/migrate-mongo-config.js
+        && node packages/infra/dist/seed/seed.js
     depends_on:
       mongo:
         condition: service_healthy
@@ -55,7 +64,7 @@ services:
         - node
         - -e
         - >-
-          fetch('http://127.0.0.1:3000/health/ready').then((r) => process.exit(r.ok ? 0: 1), () => process.exit(1))
+          fetch(`http://127.0.0.1:$${process.env.PORT ?? 3000}/health/ready`).then((r) => process.exit(r.ok ? 0: 1), () => process.exit(1))
       interval: 3s
       timeout: 5s
       retries: 10

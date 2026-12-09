@@ -1,9 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
 import type { StartedMongoDBContainer } from '@testcontainers/mongodb';
 import request from 'supertest';
-import { createApiApp } from '../src/app';
-import { startFreezableProxy } from './support/freezable-proxy';
-import { mongoUri, startMongo } from './support/mongo';
+import { createApiApp } from '../../src/app';
+import { startFreezableProxy } from '../support/freezable-proxy';
+import { mongoUri, startMongo } from '../support/mongo';
 
 describe('health', () => {
   let mongo: StartedMongoDBContainer;
