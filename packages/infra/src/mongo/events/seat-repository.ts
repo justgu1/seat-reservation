@@ -44,6 +44,20 @@ export class MongoSeatRepository implements SeatRepository {
     return seatIds.filter((seatId) => !held.has(seatId));
   }
 
+  async sell(reservationId: string): Promise<void> {
+    await this.seats.updateMany(
+      { reservationId: toUuid(reservationId), status: 'HELD' },
+      { $set: { status: 'SOLD' } },
+    );
+  }
+
+  async release(reservationId: string): Promise<void> {
+    await this.seats.updateMany(
+      { reservationId: toUuid(reservationId), status: 'HELD' },
+      { $set: { status: 'AVAILABLE', reservationId: null } },
+    );
+  }
+
   async countersOf(eventId: string): Promise<SeatCounters> {
     const groups = await this.seats.aggregate<{ _id: SeatStatus; count: number }>([
       { $match: { eventId: toUuid(eventId) } },

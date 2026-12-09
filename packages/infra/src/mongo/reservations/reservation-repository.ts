@@ -2,6 +2,7 @@ import type {
   CancellationReason,
   Reservation,
   ReservationRepository,
+  Resolution,
   ReservationStatus,
 } from '@seat/core';
 import type { Db, UUID } from 'mongodb';
@@ -39,5 +40,18 @@ export class MongoReservationRepository implements ReservationRepository {
     const _id = parseUuid(id);
     const doc = _id && (await this.reservations.findOne({ _id }));
     return doc ? toReservation(doc) : null;
+  }
+
+  resolve(id: string, resolution: Resolution, at: Date): Promise<boolean> {
+    return this.reservations.updateOne(
+      { _id: toUuid(id), status: 'PENDING' },
+      {
+        $set: {
+          status: resolution.status,
+          cancellationReason: resolution.status === 'CANCELLED' ? resolution.reason : null,
+          updatedAt: at,
+        },
+      },
+    );
   }
 }

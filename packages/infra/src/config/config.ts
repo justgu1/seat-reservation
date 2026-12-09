@@ -56,3 +56,50 @@ const idempotencyEnv = z.object({
 export function loadIdempotencyTtlSeconds(env: NodeJS.ProcessEnv): number {
   return parseEnv(idempotencyEnv, env).IDEMPOTENCY_TTL_SECONDS;
 }
+
+const workerEnv = mongoEnv
+  .extend({
+    RABBITMQ_URL: z.url({ protocol: /^amqps?$/ }),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    PAYMENT_MIN_LATENCY_MS: z.coerce.number().int().min(0).max(60_000).default(200),
+    PAYMENT_MAX_LATENCY_MS: z.coerce.number().int().min(0).max(60_000).default(1500),
+    PAYMENT_DECLINE_RATE: z.coerce.number().min(0).max(1).default(0.2),
+    PAYMENT_PREFETCH: z.coerce.number().int().min(1).max(1000).default(10),
+    RELAY_INTERVAL_MS: z.coerce.number().int().min(10).max(60_000).default(500),
+    RELAY_LEASE_MS: z.coerce.number().int().min(1000).max(600_000).default(10_000),
+  })
+  .refine((env) => env.PAYMENT_MIN_LATENCY_MS <= env.PAYMENT_MAX_LATENCY_MS, {
+    path: ['PAYMENT_MIN_LATENCY_MS'],
+    error: 'must not exceed PAYMENT_MAX_LATENCY_MS',
+  });
+
+export interface WorkerConfig {
+  mongodbUri: string;
+  rabbitmqUrl: string;
+  /** Port of the health endpoints. */
+  port: number;
+  payment: {
+    minLatencyMs: number;
+    maxLatencyMs: number;
+    declineRate: number;
+    /** Deliveries handled at once by one worker. */
+    prefetch: number;
+  };
+  relay: { intervalMs: number; leaseMs: number };
+}
+
+export function loadWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
+  const parsed = parseEnv(workerEnv, env);
+  return {
+    mongodbUri: parsed.MONGODB_URI,
+    rabbitmqUrl: parsed.RABBITMQ_URL,
+    port: parsed.PORT,
+    payment: {
+      minLatencyMs: parsed.PAYMENT_MIN_LATENCY_MS,
+      maxLatencyMs: parsed.PAYMENT_MAX_LATENCY_MS,
+      declineRate: parsed.PAYMENT_DECLINE_RATE,
+      prefetch: parsed.PAYMENT_PREFETCH,
+    },
+    relay: { intervalMs: parsed.RELAY_INTERVAL_MS, leaseMs: parsed.RELAY_LEASE_MS },
+  };
+}

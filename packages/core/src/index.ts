@@ -39,3 +39,17 @@ export {
   type IdempotencyKeyRepository,
   IdempotencyKeyTaken,
 } from './reservations/ports/idempotency-key-repository';
+export {
+  ProcessPayment,
+  type PaymentResult,
+  type ProcessPaymentDeps,
+} from './payments/application/process-payment';
+export type { PaymentOutcome } from './payments/domain/payment';
+export type { PaymentGateway } from './payments/ports/payment-gateway';
+export {
+  RelayOutbox,
+  type RelayStep,
+  type RelayOutboxDeps,
+} from './reservations/application/relay-outbox';
+export type { MessagePublisher } from './reservations/ports/message-publisher';
+export type { Resolution } from './reservations/domain/resolution';

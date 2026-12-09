@@ -1,0 +1,160 @@
+import {
+  type Channel,
+  type ChannelModel,
+  type ConfirmChannel,
+  connect,
+  type ConsumeMessage,
+  type Options,
+  type RecoveringChannelModel,
+} from 'amqplib';
+import type { Log } from '../log';
+
+/** What to do with a delivery once handled: acknowledge it, give it back, or throw it away. */
+export type Settlement = 'ack' | 'requeue' | 'drop';
+
+export interface Delivery {
+  body: Buffer;
+  headers: Record<string, unknown>;
+}
+
+export type DeliveryHandler = (delivery: Delivery) => Promise<Settlement>;
+
+interface Subscription {
+  queue: string;
+  prefetch: number;
+  handler: DeliveryHandler;
+}
+
+const RECOVERY = { initialDelay: 200, maxDelay: 5000 };
+
+/**
+ * One RabbitMQ connection that recovers by itself: queues are declared, the publisher-confirm
+ * channel opened and the consumers resumed after every (re)connect. While it is down,
+ * `publish` rejects at once and `isReady` is false.
+ */
+export class RabbitMq {
+  private connection: RecoveringChannelModel | null = null;
+  private publisher: ConfirmChannel | null = null;
+  private readonly subscriptions: Subscription[] = [];
+  private readonly inFlight = new Set<Promise<void>>();
+  private consumers: { channel: Channel; tag: string }[] = [];
+  private stopping = false;
+
+  constructor(
+    private readonly url: string,
+    private readonly queues: string[],
+    private readonly log: Log,
+  ) {}
+
+  async start(): Promise<void> {
+    const connection = await connect(this.url, {
+      recovery: {
+        ...RECOVERY,
+        waitForConnect: false,
+        setup: (model: ChannelModel) => this.setup(model),
+      },
+    });
+    connection.on('error', (error) => {
+      this.log('warn', 'rabbitmq connection error', { error: error.message });
+    });
+    connection.on('disconnect', () => {
+      this.publisher = null;
+      this.log('warn', 'rabbitmq disconnected');
+    });
+    this.connection = connection;
+    await connection.waitForConnect();
+  }
+
+  /** Connected, with the queues declared and the consumers running. */
+  isReady(): boolean {
+    return this.publisher !== null;
+  }
+
+  /** Resolves when the broker confirmed the message as persisted on the queue. */
+  publish(queue: string, body: Buffer, options: Options.Publish): Promise<void> {
+    const channel = this.publisher;
+    if (!channel) return Promise.reject(new Error('RabbitMQ is unavailable'));
+    return new Promise((resolve, reject) => {
+      channel.sendToQueue(queue, body, { ...options, persistent: true }, (error: unknown) => {
+        if (error) reject(error instanceof Error ? error : new Error('message not confirmed'));
+        else resolve();
+      });
+    });
+  }
+
+  /** Starts now if connected and again after every reconnect. */
+  async consume(queue: string, prefetch: number, handler: DeliveryHandler): Promise<void> {
+    const subscription = { queue, prefetch, handler };
+    this.subscriptions.push(subscription);
+    if (this.isReady() && this.connection) await this.subscribe(this.connection, subscription);
+  }
+
+  /** Stops taking deliveries, lets the ones being handled finish and closes. */
+  async stop(): Promise<void> {
+    this.stopping = true;
+    await Promise.allSettled(this.consumers.map(({ channel, tag }) => channel.cancel(tag)));
+    await Promise.allSettled([...this.inFlight]);
+    await this.connection?.close();
+  }
+
+  private async setup(model: ChannelModel): Promise<void> {
+    const opened: Channel[] = [];
+    this.consumers = [];
+    try {
+      const channel = await model.createConfirmChannel();
+      opened.push(channel);
+      channel.on('error', (error) => {
+        this.log('warn', 'rabbitmq channel error', { error: error.message });
+      });
+      for (const queue of this.queues) await channel.assertQueue(queue, { durable: true });
+      for (const subscription of this.subscriptions) {
+        opened.push(await this.subscribe(model, subscription));
+      }
+      this.publisher = channel;
+      this.log('info', 'rabbitmq ready');
+    } catch (error) {
+      // The next attempt starts from nothing: nothing opened here may keep consuming.
+      await Promise.allSettled(opened.map((channel) => channel.close()));
+      this.consumers = [];
+      throw error;
+    }
+  }
+
+  private async subscribe(model: Pick<ChannelModel, 'createChannel'>, s: Subscription) {
+    const channel = await model.createChannel();
+    channel.on('error', (error) => {
+      this.log('warn', 'rabbitmq consumer channel error', { error: error.message });
+    });
+    await channel.prefetch(s.prefetch);
+    const { consumerTag } = await channel.consume(s.queue, (message) => {
+      if (!message || this.stopping) return;
+      const work = this.handle(s.handler, message, channel).finally(() => {
+        this.inFlight.delete(work);
+      });
+      this.inFlight.add(work);
+    });
+    this.consumers.push({ channel, tag: consumerTag });
+    return channel;
+  }
+
+  private async handle(
+    handler: DeliveryHandler,
+    message: ConsumeMessage,
+    channel: Pick<ConfirmChannel, 'ack' | 'nack'>,
+  ): Promise<void> {
+    const settlement = await handler({
+      body: message.content,
+      headers: message.properties.headers ?? {},
+    }).catch((error: unknown) => {
+      this.log('error', 'delivery handler failed', { error: String(error) });
+      return 'requeue' as const;
+    });
+    try {
+      if (settlement === 'ack') channel.ack(message);
+      else channel.nack(message, false, settlement === 'requeue');
+    } catch (error) {
+      // The channel closed meanwhile: the broker redelivers.
+      this.log('warn', 'could not settle a delivery', { error: String(error) });
+    }
+  }
+}
