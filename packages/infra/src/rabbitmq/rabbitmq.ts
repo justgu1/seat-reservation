@@ -9,8 +9,14 @@ import {
 } from 'amqplib';
 import type { Log } from '../log';
 
-/** What to do with a delivery once handled: acknowledge it, give it back, or throw it away. */
-export type Settlement = 'ack' | 'requeue' | 'drop';
+/** What to do with a delivery once handled: acknowledge it or give it back. */
+export type Settlement = 'ack' | 'requeue';
+
+/** A queue to declare (durable) and its extra options, such as a TTL and a dead-letter target. */
+export interface QueueDeclaration {
+  name: string;
+  options?: Options.AssertQueue;
+}
 
 export interface Delivery {
   body: Buffer;
@@ -42,7 +48,7 @@ export class RabbitMq {
 
   constructor(
     private readonly url: string,
-    private readonly queues: string[],
+    private readonly queues: QueueDeclaration[],
     private readonly log: Log,
   ) {}
 
@@ -99,6 +105,7 @@ export class RabbitMq {
 
   private async setup(model: ChannelModel): Promise<void> {
     const opened: Channel[] = [];
+    // Consumers of the previous connection died with it: only the ones of this attempt count.
     this.consumers = [];
     try {
       const channel = await model.createConfirmChannel();
@@ -106,7 +113,9 @@ export class RabbitMq {
       channel.on('error', (error) => {
         this.log('warn', 'rabbitmq channel error', { error: error.message });
       });
-      for (const queue of this.queues) await channel.assertQueue(queue, { durable: true });
+      for (const { name, options } of this.queues) {
+        await channel.assertQueue(name, { ...options, durable: true });
+      }
       for (const subscription of this.subscriptions) {
         opened.push(await this.subscribe(model, subscription));
       }
@@ -151,7 +160,7 @@ export class RabbitMq {
     });
     try {
       if (settlement === 'ack') channel.ack(message);
-      else channel.nack(message, false, settlement === 'requeue');
+      else channel.nack(message, false, true);
     } catch (error) {
       // The channel closed meanwhile: the broker redelivers.
       this.log('warn', 'could not settle a delivery', { error: String(error) });

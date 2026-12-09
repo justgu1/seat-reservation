@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RabbitMQContainer, type StartedRabbitMQContainer } from '@testcontainers/rabbitmq';
 import type { StartedMongoDBContainer } from '@testcontainers/mongodb';
+import type { PaymentGateway } from '@seat/core';
 import type { WorkerConfig } from '@seat/infra';
 import request from 'supertest';
 import { createApiApp } from '../../../api/src/app';
@@ -20,7 +21,14 @@ function composeRabbitImage(): string {
 }
 
 const FAST: Required<Settings> = {
-  payment: { minLatencyMs: 0, maxLatencyMs: 20, declineRate: 0, prefetch: 10 },
+  payment: {
+    minLatencyMs: 0,
+    maxLatencyMs: 20,
+    declineRate: 0,
+    transientErrorRate: 0,
+    retryDelaysMs: [100, 200, 300],
+    prefetch: 10,
+  },
   relay: { intervalMs: 50, leaseMs: 2000 },
 };
 
@@ -31,7 +39,7 @@ export interface Stack {
   broker: Awaited<ReturnType<typeof startToggleProxy>>;
   http: () => ReturnType<typeof request>;
   /** A worker over this stack, with fast timings unless told otherwise. */
-  startWorker: (settings?: Settings) => Promise<Worker>;
+  startWorker: (settings?: Settings, gateway?: PaymentGateway) => Promise<Worker>;
   stop: () => Promise<void>;
 }
 
@@ -53,7 +61,7 @@ export async function startStack(): Promise<Stack> {
     rabbit,
     broker,
     http: () => request(server),
-    startWorker: async (settings = {}) => {
+    startWorker: async (settings = {}, gateway) => {
       const worker = await startWorker(
         {
           mongodbUri: mongoUri(mongo),
@@ -63,6 +71,7 @@ export async function startStack(): Promise<Stack> {
           ...settings,
         },
         () => undefined,
+        gateway,
       );
       workers.push(worker);
       return worker;

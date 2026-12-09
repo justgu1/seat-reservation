@@ -6,9 +6,9 @@
   "types": "dist/index.d.ts",
   "dependencies": {
     "@seat/core": "0.0.0",
+    "amqplib": "2.4.3",
     "migrate-mongo": "14.0.7",
     "mongodb": "7.9.1",
-    "zod": "4.6.7",
-    "amqplib": "2.4.3"
+    "zod": "4.6.7"
   }
 }
