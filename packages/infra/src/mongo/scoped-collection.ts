@@ -7,6 +7,7 @@ import type {
   Filter,
   FindCursor,
   OptionalUnlessRequiredId,
+  UpdateFilter,
   WithId,
 } from 'mongodb';
 import { sessionScope } from './session-scope';
@@ -40,6 +41,14 @@ export class ScopedCollection<T extends Document> {
 
   async insertMany(docs: OptionalUnlessRequiredId<T>[]): Promise<void> {
     await this.collection.insertMany(docs, { session: requireTransaction() });
+  }
+
+  /** Atomic conditional update of one document: the updated one, or `null` if none matched. */
+  findOneAndUpdate(filter: Filter<T>, update: UpdateFilter<T>): Promise<WithId<T> | null> {
+    return this.collection.findOneAndUpdate(filter, update, {
+      session: requireTransaction(),
+      returnDocument: 'after',
+    });
   }
 
   findOne(filter: Filter<T>): Promise<WithId<T> | null> {

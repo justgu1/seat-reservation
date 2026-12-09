@@ -34,6 +34,12 @@ export interface EventDraft {
   seatsPerRow: number;
 }
 
+/** What an edit may change; at least one field is present. */
+export interface EventChanges {
+  name?: string | undefined;
+  startsAt?: Date | undefined;
+}
+
 export const INITIAL_VERSION = 1;
 
 /** Rows are letters from `A`, seats are numbered from 1; every seat starts AVAILABLE. */
