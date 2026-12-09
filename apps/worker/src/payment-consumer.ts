@@ -86,7 +86,13 @@ export class PaymentConsumer {
    * back: the reservation is already cancelled, so only the DLQ copy is missing.
    */
   private async sendToDlqAfterRedelivery({ reservationId }: PaymentMessage, delivery: Delivery) {
-    if (attemptOf(delivery) < this.retryDelaysMs.length) return;
+    const attempt = attemptOf(delivery);
+    if (attempt < this.retryDelaysMs.length) {
+      // Not the last attempt, so it is not this delivery that exhausted the retries (a chain made
+      // for longer delays, or a copy of one already given up): nothing to add to the DLQ.
+      this.log('warn', 'payment of a cancelled reservation ignored', { reservationId, attempt });
+      return;
+    }
     await this.router.publish(PAYMENT_DLQ, delivery.body, this.options(delivery));
     this.log('error', 'payment retries exhausted', { reservationId });
   }

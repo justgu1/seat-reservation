@@ -21,6 +21,7 @@ import {
   createMongoClient,
   type MongoAdapters,
 } from '@seat/infra';
+import type { NextFunction, Request, Response } from 'express';
 import { MongoClient } from 'mongodb';
 import { JsonLogger } from './logging/json-logger';
 import { requestLog } from './logging/request-log';
@@ -88,5 +89,12 @@ export class ApiModule implements OnApplicationShutdown {
 export async function createApiApp(config: ApiConfig): Promise<INestApplication> {
   const app = await NestFactory.create(ApiModule.forRoot(config), { logger: new JsonLogger() });
   app.use(requestLog);
+  // A replica shutting down answers `Connection: close`, so that the balancer stops reusing its
+  // pooled connections instead of finding them closed under a request it already sent.
+  const draining = app.get(Draining);
+  app.use((_request: Request, response: Response, next: NextFunction) => {
+    if (draining.isDraining) response.setHeader('Connection', 'close');
+    next();
+  });
   return app;
 }

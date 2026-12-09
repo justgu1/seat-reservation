@@ -12,8 +12,10 @@ export class JsonLogger implements LoggerService {
   }
 
   error(message: unknown, ...rest: unknown[]): void {
+    // Nest's order is (message, stack?, context?): a lone string is the context.
     const context = typeof rest.at(-1) === 'string' ? (rest.at(-1) as string) : undefined;
-    logger.error({ context }, this.text(message));
+    const stack = rest.length > 1 && typeof rest[0] === 'string' ? rest[0] : undefined;
+    logger.error({ context, stack }, this.text(message));
   }
 
   private text(message: unknown): string {

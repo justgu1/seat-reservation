@@ -4,6 +4,8 @@ import type { Server } from 'node:http';
 import { loadApiConfig } from '@seat/infra';
 import { createApiApp } from './app';
 
+const IDLE_SWEEP_DELAY_MS = 1000;
+
 async function main(): Promise<void> {
   const config = loadApiConfig(process.env);
   const app = await createApiApp(config);
@@ -16,9 +18,14 @@ async function main(): Promise<void> {
   // A connection that finishes its request meanwhile goes idle and would keep `close` waiting
   // until `keepAliveTimeout`: idle ones are closed as they appear.
   const shutdown = () => {
-    const sweep = setInterval(() => {
-      server.closeIdleConnections();
-    }, 100);
+    // Not at once: the balancer keeps idle connections pooled and may be writing a request onto
+    // one; for a moment they are answered `Connection: close` and leave on their own.
+    let sweep: NodeJS.Timeout | undefined;
+    const sweepStart = setTimeout(() => {
+      sweep = setInterval(() => {
+        server.closeIdleConnections();
+      }, 100);
+    }, IDLE_SWEEP_DELAY_MS);
     app
       .close()
       .catch((error: unknown) => {
@@ -28,6 +35,7 @@ async function main(): Promise<void> {
       .then(() => telemetry.shutdown())
       .catch(() => undefined)
       .finally(() => {
+        clearTimeout(sweepStart);
         clearInterval(sweep);
         process.exit();
       });

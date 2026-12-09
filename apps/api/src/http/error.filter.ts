@@ -58,6 +58,8 @@ function translate(error: unknown): Failure | undefined {
     return failure(400, 'VALIDATION_ERROR', 'Corpo inválido');
   }
   // Responses that are not errors of the contract's own shape, such as the health check's 503.
+  // They carry no code, so they are not counted in `api.errors`: health checks stay out of the
+  // telemetry, and a failing readiness is the probe's to report.
   if (error instanceof HttpException) return { status, body: error.getResponse() } as Failure;
   return undefined;
 }
