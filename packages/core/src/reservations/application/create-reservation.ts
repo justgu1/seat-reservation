@@ -29,6 +29,8 @@ export class CreateReservation {
   async execute(request: ReservationRequest): Promise<ReservationView> {
     const { unitOfWork, events, seats, reservations, outbox, ids, clock, holdTtlSeconds } =
       this.deps;
+    // Outside the transaction on purpose: an event's seat layout never changes after creation
+    // and events are never deleted, so nothing can move between this check and the hold.
     const event = await requireEvent(events, request.eventId);
     const unknown = request.seatIds.find((seatId) => !eventHasSeat(event, seatId));
     if (unknown) throw new DomainError('VALIDATION_ERROR', `Assento ${unknown} não existe`);

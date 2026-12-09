@@ -8,7 +8,8 @@ const mongoEnv = z.object({ MONGODB_URI: mongoUri });
 
 const apiEnv = mongoEnv.extend({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  HOLD_TTL_SECONDS: z.coerce.number().int().min(1).default(120),
+  // At most a day: far beyond any sensible hold, and well inside the range of a Date.
+  HOLD_TTL_SECONDS: z.coerce.number().int().min(1).max(86_400).default(120),
 });
 
 export interface ApiConfig {

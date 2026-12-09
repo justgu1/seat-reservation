@@ -20,7 +20,7 @@ function toBody(view: ReservationView): ReservationBody {
   };
 }
 
-const TRACEPARENT = /^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/;
+const TRACEPARENT = /^(?!ff)[0-9a-f]{2}-(?!0{32})[0-9a-f]{32}-(?!0{16})[0-9a-f]{16}-[0-9a-f]{2}$/;
 
 /** Trace context is best-effort: a malformed header is dropped, never a reason to refuse. */
 function validTraceparent(header: string | undefined): string | null {
