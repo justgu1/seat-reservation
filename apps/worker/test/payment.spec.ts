@@ -75,7 +75,14 @@ describe('payment of a reservation', () => {
 
   it('cancels a declined reservation and frees its seats', async () => {
     const worker = await stack.startWorker({
-      payment: { minLatencyMs: 0, maxLatencyMs: 20, declineRate: 1, prefetch: 10 },
+      payment: {
+        minLatencyMs: 0,
+        maxLatencyMs: 20,
+        declineRate: 1,
+        transientErrorRate: 0,
+        retryDelaysMs: [100],
+        prefetch: 10,
+      },
     });
     const eventId = await createEvent();
     const reservation = await reserve(eventId, ['A1', 'A2']);
@@ -91,7 +98,14 @@ describe('payment of a reservation', () => {
 
   it('gives the seats of a declined reservation to the next buyer', async () => {
     const worker = await stack.startWorker({
-      payment: { minLatencyMs: 0, maxLatencyMs: 20, declineRate: 1, prefetch: 10 },
+      payment: {
+        minLatencyMs: 0,
+        maxLatencyMs: 20,
+        declineRate: 1,
+        transientErrorRate: 0,
+        retryDelaysMs: [100],
+        prefetch: 10,
+      },
     });
     const eventId = await createEvent();
     const first = await reserve(eventId, ['A1']);
@@ -148,10 +162,24 @@ describe('payment of a reservation', () => {
     await publishRaw(body, 8);
     const workers = await Promise.all([
       stack.startWorker({
-        payment: { minLatencyMs: 0, maxLatencyMs: 50, declineRate: 0.5, prefetch: 10 },
+        payment: {
+          minLatencyMs: 0,
+          maxLatencyMs: 50,
+          declineRate: 0.5,
+          transientErrorRate: 0,
+          retryDelaysMs: [100],
+          prefetch: 10,
+        },
       }),
       stack.startWorker({
-        payment: { minLatencyMs: 0, maxLatencyMs: 50, declineRate: 0.5, prefetch: 10 },
+        payment: {
+          minLatencyMs: 0,
+          maxLatencyMs: 50,
+          declineRate: 0.5,
+          transientErrorRate: 0,
+          retryDelaysMs: [100],
+          prefetch: 10,
+        },
       }),
     ]);
 

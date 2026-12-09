@@ -31,6 +31,7 @@ Por variável de ambiente, validada na subida: um processo com configuração in
 | `PAYMENT_MIN_LATENCY_MS`, `PAYMENT_MAX_LATENCY_MS` | `200`, `1500` | latência do gateway de pagamento simulado |
 | `PAYMENT_DECLINE_RATE` | `0.2` | taxa de recusa |
 | `PAYMENT_TRANSIENT_ERROR_RATE` | `0` | taxa de falha temporária, que aciona o retry |
+| `PAYMENT_RETRY_DELAYS_MS` | `1000,5000,15000` | espera antes de cada retry; uma fila `payment.retry.<n>` por valor (mudar exige recriar essas filas) |
 | `HOLD_TTL_SECONDS` | `120` | prazo máximo de uma reserva PENDING |
 | `IDEMPOTENCY_TTL_SECONDS` | `86400` | validade da Idempotency Key |
 | `SEED_ENABLED` | `true` | cria um Event de demonstração |

@@ -14,11 +14,14 @@ export { SimulatedPaymentGateway } from './payments/simulated-payment-gateway';
 export {
   RabbitMq,
   type Delivery,
+  type QueueDeclaration,
   type DeliveryHandler,
   type Settlement,
 } from './rabbitmq/rabbitmq';
+export { RabbitMessagePublisher, type PaymentMessage } from './rabbitmq/rabbitmq-publisher';
 export {
+  PAYMENT_DLQ,
   PAYMENT_QUEUE,
-  RabbitMessagePublisher,
-  type PaymentMessage,
-} from './rabbitmq/rabbitmq-publisher';
+  paymentTopology,
+  retryQueue,
+} from './rabbitmq/payment-topology';

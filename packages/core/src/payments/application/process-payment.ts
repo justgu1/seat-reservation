@@ -2,11 +2,16 @@ import type { SeatRepository } from '../../events/ports/seat-repository';
 import type { Clock } from '../../shared/clock';
 import type { UnitOfWork } from '../../shared/unit-of-work';
 import type { ReservationRepository } from '../../reservations/ports/reservation-repository';
-import { resolutionOf } from '../domain/payment';
+import type { Resolution } from '../../reservations/domain/resolution';
+import { RETRIES_EXHAUSTED } from '../../reservations/domain/resolution';
+import { resolutionOf, TransientPaymentError } from '../domain/payment';
 import type { PaymentGateway } from '../ports/payment-gateway';
 
-/** What became of the reservation: `IGNORED` when it was not PENDING or someone else got there first. */
-export type PaymentResult = 'CONFIRMED' | 'CANCELLED' | 'IGNORED';
+/**
+ * What became of the reservation: `IGNORED` when it was not PENDING or someone else got there
+ * first; `TRANSIENT_FAILURE` when the gateway could not answer and nothing changed.
+ */
+export type PaymentResult = 'CONFIRMED' | 'CANCELLED' | 'IGNORED' | 'TRANSIENT_FAILURE';
 
 export interface ProcessPaymentDeps {
   unitOfWork: UnitOfWork;
@@ -24,11 +29,25 @@ export class ProcessPayment {
    * (it may be called twice), and the conditional transition from PENDING lets one result win.
    */
   async execute(reservationId: string): Promise<PaymentResult> {
-    const { unitOfWork, reservations, seats, gateway, clock } = this.deps;
+    const { reservations, gateway } = this.deps;
     const reservation = await reservations.findById(reservationId);
     if (reservation?.status !== 'PENDING') return 'IGNORED';
 
-    const resolution = resolutionOf(await gateway.charge(reservationId));
+    try {
+      return await this.settle(reservationId, resolutionOf(await gateway.charge(reservationId)));
+    } catch (error) {
+      if (error instanceof TransientPaymentError) return 'TRANSIENT_FAILURE';
+      throw error;
+    }
+  }
+
+  /** Gives up after the last retry: cancels a still PENDING reservation and frees its seats. */
+  async giveUp(reservationId: string): Promise<PaymentResult> {
+    return this.settle(reservationId, RETRIES_EXHAUSTED);
+  }
+
+  private settle(reservationId: string, resolution: Resolution): Promise<PaymentResult> {
+    const { unitOfWork, reservations, seats, clock } = this.deps;
     return unitOfWork.run(async () => {
       if (!(await reservations.resolve(reservationId, resolution, clock.now()))) return 'IGNORED';
       if (resolution.status === 'CONFIRMED') await seats.sell(reservationId);
