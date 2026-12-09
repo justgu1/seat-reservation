@@ -5,10 +5,31 @@ import { createApiApp } from './app';
 async function main(): Promise<void> {
   const config = loadApiConfig(process.env);
   const app = await createApiApp(config);
-  app.enableShutdownHooks();
   const server = (await app.listen(config.port)) as Server;
   // Longer than nginx keeps it: the balancer closes idle connections, not the API.
   server.keepAliveTimeout = 65_000;
+
+  // `close` marks the API as not ready, stops listening, waits for the requests in flight and
+  // closes MongoDB. Exits with 0 (Nest's own hooks would re-raise the signal).
+  // A connection that finishes its request meanwhile goes idle and would keep `close` waiting
+  // until `keepAliveTimeout`: idle ones are closed as they appear.
+  const shutdown = () => {
+    const sweep = setInterval(() => {
+      server.closeIdleConnections();
+    }, 100);
+    app
+      .close()
+      .catch((error: unknown) => {
+        process.stderr.write(`shutdown failed: ${String(error)}\n`);
+        process.exitCode = 1;
+      })
+      .finally(() => {
+        clearInterval(sweep);
+        process.exit();
+      });
+  };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
 }
 
 main().catch((error: unknown) => {
