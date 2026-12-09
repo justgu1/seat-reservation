@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 export type ReservationStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED';
 export type CancellationReason = 'PAYMENT_DECLINED' | 'RETRIES_EXHAUSTED' | 'HOLD_EXPIRED';
 
@@ -55,4 +57,10 @@ export function reservationCreated(
   { id: reservationId, eventId, traceparent, createdAt }: Reservation,
 ): ReservationCreated {
   return { id, type: 'ReservationCreated', reservationId, eventId, traceparent, createdAt };
+}
+
+/** What makes two requests "the same" for an Idempotency Key: the event and the set of seats. */
+export function requestFingerprint({ eventId, seatIds }: ReservationRequest): string {
+  const canonical = JSON.stringify([eventId, [...seatIds].sort()]);
+  return createHash('sha256').update(canonical).digest('hex');
 }

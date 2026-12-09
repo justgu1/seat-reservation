@@ -1,5 +1,9 @@
 import { eventHasSeat, newEvent } from '../../src/events/domain/event';
-import { newReservation, reservationCreated } from '../../src/reservations/domain/reservation';
+import {
+  newReservation,
+  requestFingerprint,
+  reservationCreated,
+} from '../../src/reservations/domain/reservation';
 
 const EVENT_ID = '019b0000-0000-7000-8000-000000000001';
 
@@ -53,5 +57,40 @@ describe('a new reservation', () => {
       traceparent,
       createdAt: now,
     });
+  });
+});
+
+describe('the fingerprint of a reservation request', () => {
+  const base = { eventId: EVENT_ID, seatIds: ['A1', 'A2'], traceparent: null };
+
+  it('is a SHA-256 hex digest', () => {
+    expect(requestFingerprint(base)).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('does not depend on the order of the seats', () => {
+    expect(requestFingerprint({ ...base, seatIds: ['A2', 'A1'] })).toBe(requestFingerprint(base));
+  });
+
+  it('does not depend on the trace context', () => {
+    const traced = {
+      ...base,
+      traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01',
+    };
+    expect(requestFingerprint(traced)).toBe(requestFingerprint(base));
+  });
+
+  it('changes with the seats and with the event', () => {
+    const other = requestFingerprint({ ...base, seatIds: ['A1', 'A3'] });
+    const elsewhere = requestFingerprint({
+      ...base,
+      eventId: '019b0000-0000-7000-8000-000000000002',
+    });
+    expect(new Set([requestFingerprint(base), other, elsewhere]).size).toBe(3);
+  });
+
+  it('cannot be forged by moving a boundary between event and seats', () => {
+    const a = requestFingerprint({ eventId: 'e', seatIds: ['1A'], traceparent: null });
+    const b = requestFingerprint({ eventId: 'e1', seatIds: ['A'], traceparent: null });
+    expect(a).not.toBe(b);
   });
 });

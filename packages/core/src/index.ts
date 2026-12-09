@@ -34,3 +34,8 @@ export type {
 export type { OutboxRepository } from './reservations/ports/outbox-repository';
 export type { ReservationRepository } from './reservations/ports/reservation-repository';
 export type { Clock } from './shared/clock';
+export type { IdempotencyKey } from './reservations/domain/idempotency-key';
+export {
+  type IdempotencyKeyRepository,
+  IdempotencyKeyTaken,
+} from './reservations/ports/idempotency-key-repository';
