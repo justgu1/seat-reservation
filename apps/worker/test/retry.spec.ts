@@ -138,3 +138,75 @@ describe('retry and dead-letter of the payment', () => {
     await worker.stop();
   });
 });
+
+describe('changing the retry delays', () => {
+  let stack: Stack;
+  beforeAll(async () => {
+    stack = await startStack();
+  });
+  afterAll(async () => {
+    await stack.stop();
+  });
+
+  const withDelays = (retryDelaysMs: number[]) => ({
+    payment: {
+      minLatencyMs: 0,
+      maxLatencyMs: 20,
+      declineRate: 0,
+      transientErrorRate: 0,
+      retryDelaysMs,
+      prefetch: 10,
+    },
+  });
+
+  it('starts with other delays than the ones the queues were first declared with', async () => {
+    const first = await stack.startWorker(withDelays([111, 222]));
+    await first.stop();
+
+    const second = await stack.startWorker(withDelays([333, 444]));
+
+    expect(await eventually(() => second.ready(), Boolean)).toBe(true);
+    await second.stop();
+  });
+});
+
+describe('an unexpected gateway error', () => {
+  let stack: Stack;
+  beforeAll(async () => {
+    stack = await startStack();
+  });
+  afterAll(async () => {
+    await stack.stop();
+  });
+
+  it('is logged, though it is retried like a transient one', async () => {
+    const entries: string[] = [];
+    const worker = await stack.startWorker(
+      {},
+      failing(new Error('gateway bug')),
+      (_level, message, fields) => {
+        entries.push(`${message} ${JSON.stringify(fields ?? {})}`);
+      },
+    );
+    const event = (
+      await stack
+        .http()
+        .post('/events')
+        .send({ name: 'Show', startsAt: '2027-09-01T20:00:00Z', rows: 1, seatsPerRow: 2 })
+        .expect(201)
+    ).body as { id: string };
+    await stack
+      .http()
+      .post(`/events/${event.id}/reservations`)
+      .set('Idempotency-Key', crypto.randomUUID())
+      .send({ seatIds: ['A1'] })
+      .expect(201);
+
+    const logged = await eventually(
+      () => Promise.resolve(entries.filter((entry) => entry.includes('gateway bug'))),
+      (found) => found.length > 0,
+    );
+    expect(logged.length).toBeGreaterThan(0);
+    await worker.stop();
+  });
+});
