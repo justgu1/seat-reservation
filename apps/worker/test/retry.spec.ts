@@ -1,7 +1,6 @@
 import { type PaymentGateway, type PaymentOutcome, TransientPaymentError } from '@seat/core';
-import { createMongoClient, PAYMENT_DLQ, PAYMENT_QUEUE } from '@seat/infra';
+import { PAYMENT_DLQ, PAYMENT_QUEUE } from '@seat/infra';
 import { connect } from 'amqplib';
-import { mongoUri } from '../../api/test/support/mongo';
 import { eventually, startStack, type Stack } from './support/stack';
 
 interface ReservationBody {
@@ -80,14 +79,6 @@ describe('retry and dead-letter of the payment', () => {
     await channel.waitForConfirms();
     await connection.close();
   };
-  const reasonOf = async (id: string) => {
-    const client = createMongoClient(mongoUri(stack.mongo));
-    const all = await client.db().collection('reservations').find().toArray();
-    await client.close();
-    return all.find((r) => (r._id as { toHexString(): string }).toHexString() === id)
-      ?.cancellationReason as string | undefined;
-  };
-
   it('tries a transient failure again and confirms', async () => {
     const gateway = failing(new TransientPaymentError(), new TransientPaymentError());
     const worker = await stack.startWorker({}, gateway);
@@ -123,7 +114,7 @@ describe('retry and dead-letter of the payment', () => {
     const { reservationId, eventId } = await reserve();
 
     expect(await settled(reservationId)).toBe('CANCELLED');
-    expect(await reasonOf(reservationId)).toBe('RETRIES_EXHAUSTED');
+    expect(await stack.cancellationReasonOf(reservationId)).toBe('RETRIES_EXHAUSTED');
     expect(await seatStatuses(eventId)).toEqual(Array<string>(4).fill('AVAILABLE'));
     const dead = await eventually(
       () => drain(PAYMENT_DLQ),

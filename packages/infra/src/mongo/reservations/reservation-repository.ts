@@ -54,4 +54,12 @@ export class MongoReservationRepository implements ReservationRepository {
       },
     );
   }
+  async findExpiredPending(now: Date, limit: number): Promise<string[]> {
+    const expired = await this.reservations
+      .find({ status: 'PENDING', expiresAt: { $lte: now } })
+      .sort({ expiresAt: 1 })
+      .limit(limit)
+      .toArray();
+    return expired.map(({ _id }) => _id.toHexString());
+  }
 }
