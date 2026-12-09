@@ -22,8 +22,6 @@ Sem passo manual. O comando só retorna com a API respondendo.
 
 Para parar e apagar os dados: `docker compose down -v`.
 
-> Não use `up --wait`: o Compose o trata como erro quando um serviço que só roda e termina não é dependência de outro, e a stack tem um assim ([ADR 0014](docs/adr/0014-compose-autossuficiente-com-limites-de-memoria.md)).
-
 ### Configuração
 
 Por variável de ambiente, validada na subida: um processo com configuração inválida não sobe.
