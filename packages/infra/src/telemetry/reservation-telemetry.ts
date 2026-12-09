@@ -1,7 +1,7 @@
 import { type Link, metrics, trace } from '@opentelemetry/api';
-import type { PaymentObserver, Reservation, ReservationObserver } from '@seat/core';
+import type { AttemptResult, PaymentObserver, Reservation, ReservationObserver } from '@seat/core';
 import type { Log } from '../log';
-import { contextOf, TRACER } from './trace-context';
+import { contextOf, SCOPE } from './trace-context';
 
 /** Seconds: from an instant approval to a reservation that took every retry or expired. */
 const CONFIRMATION_BUCKETS = [0.25, 0.5, 1, 2, 3, 5, 10, 15, 30, 60, 120];
@@ -11,7 +11,7 @@ const CONFIRMATION_BUCKETS = [0.25, 0.5, 1, 2, 3, 5, 10, 15, 30, 60, 120];
  * the logs and the traces.
  */
 class ReservationTelemetry implements ReservationObserver, PaymentObserver {
-  private readonly meter = metrics.getMeter('seat-reservation');
+  private readonly meter = metrics.getMeter(SCOPE);
   private readonly createdCount = this.meter.createCounter('reservations.created');
   private readonly confirmedCount = this.meter.createCounter('reservations.confirmed');
   private readonly cancelledCount = this.meter.createCounter('reservations.cancelled');
@@ -34,7 +34,7 @@ class ReservationTelemetry implements ReservationObserver, PaymentObserver {
     this.replays.add(1);
   }
 
-  attempted(result: string): void {
+  attempted(result: AttemptResult): void {
     this.attempts.add(1, { result });
   }
 
@@ -58,7 +58,7 @@ class ReservationTelemetry implements ReservationObserver, PaymentObserver {
     const original = trace.getSpanContext(contextOf(reservation.traceparent));
     const links: Link[] = original ? [{ context: original }] : [];
     const options = { root: true, links, startTime: reservation.updatedAt };
-    trace.getTracer(TRACER).startActiveSpan('hold expiration', options, (span) => {
+    trace.getTracer(SCOPE).startActiveSpan('hold expiration', options, (span) => {
       this.record(reservation, null);
       span.end();
     });

@@ -2,7 +2,7 @@ import { context, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { MessagePublisher, ReservationCreated } from '@seat/core';
 import { PAYMENT_QUEUE } from './payment-topology';
 import type { RabbitMq } from './rabbitmq';
-import { contextOf, TRACER } from '../telemetry/trace-context';
+import { contextOf, SCOPE } from '../telemetry/trace-context';
 
 /** What the worker reads from the `payment` queue. */
 export interface PaymentMessage {
@@ -19,9 +19,12 @@ export class RabbitMessagePublisher implements MessagePublisher {
   constructor(private readonly rabbit: RabbitMq) {}
 
   publish(message: ReservationCreated): Promise<void> {
+    // With the broker away the relay tries again and again: those attempts, refused at once,
+    // would pile spans up in the trace of the reservation.
+    if (!this.rabbit.isReady()) return this.send(message);
     const { traceparent, createdAt } = message;
     return context.with(contextOf(traceparent), () => {
-      const tracer = trace.getTracer(TRACER);
+      const tracer = trace.getTracer(SCOPE);
       tracer.startSpan('outbox wait', { startTime: createdAt }).end();
       return tracer.startActiveSpan('outbox relay', async (span) => {
         try {

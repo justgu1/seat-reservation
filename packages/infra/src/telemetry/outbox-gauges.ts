@@ -1,13 +1,14 @@
 import { type BatchObservableResult, metrics } from '@opentelemetry/api';
 import type { Clock } from '@seat/core';
 import type { OutboxBacklog } from '../mongo/reservations/outbox-repository';
+import { SCOPE } from './trace-context';
 
 /**
  * How many messages wait to be published and for how long the oldest has. Read from the database
  * at each export, so every worker reports the same: aggregate with `max`. Returns how to stop.
  */
 export function observeOutbox(outbox: OutboxBacklog, clock: Clock): () => void {
-  const meter = metrics.getMeter('seat-reservation');
+  const meter = metrics.getMeter(SCOPE);
   const pending = meter.createObservableGauge('outbox.pending');
   const age = meter.createObservableGauge('outbox.oldest_pending.age', { unit: 's' });
   const observe = async (result: BatchObservableResult) => {

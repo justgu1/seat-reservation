@@ -1,4 +1,4 @@
-// First: the instrumentations patch `http`, `express` and `pino` as they load.
+// First: the instrumentations patch the libraries as they load.
 import { telemetry } from './telemetry';
 import type { Server } from 'node:http';
 import { loadApiConfig } from '@seat/infra';

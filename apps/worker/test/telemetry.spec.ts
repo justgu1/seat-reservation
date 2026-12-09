@@ -4,6 +4,7 @@ import { FakeCollector, type Span } from '../../api/test/support/fake-collector'
 import { migrate, mongoUri, startMongo } from '../../api/test/support/mongo';
 import { kill, type Running, startProcess } from './support/processes';
 import { eventually, startRabbit } from './support/stack';
+import { startToggleProxy } from './support/toggle-proxy';
 
 const FAST_PAYMENT = {
   PAYMENT_MIN_LATENCY_MS: '0',
@@ -196,6 +197,45 @@ describe('the telemetry of a reservation, from the request to the result', () =>
     });
     expect(cancelled('HOLD_EXPIRED')).toBe(1);
     expect(collector.value('payment.approvals.discarded')).toBe(1);
+  }, 60_000);
+
+  const spansOfRequest = (name: string) =>
+    collector
+      .spans()
+      .filter((span) => span.name === name && span.traceId === requestSpan()?.traceId);
+
+  it('traces the waits once, whatever the broker outage and the redeliveries', async () => {
+    const api = await start('api');
+    const broker = await startToggleProxy(rabbit.getHost(), rabbit.getMappedPort(5672));
+    const slow = await start('worker', {
+      RABBITMQ_URL: `amqp://guest:guest@127.0.0.1:${String(broker.port)}`,
+      PAYMENT_MIN_LATENCY_MS: '30000',
+      PAYMENT_MAX_LATENCY_MS: '30000',
+    });
+    await eventually(
+      async () => (await fetch(`${slow.base}/health/ready`)).status,
+      (status) => status === 200,
+    );
+    broker.down();
+    const { reservationId } = await reserve(api);
+    // Many failed relay steps.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    broker.up();
+    await collector.until(() => spansOfRequest('queue wait').length > 0, 20_000);
+
+    // The worker dies in the middle of the payment: the message is delivered again.
+    await kill(slow);
+    await start('worker');
+    expect(await statusOf(api, reservationId)).toBe('CONFIRMED');
+    await collector.until(() => spansOfRequest('payment process').length > 0);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    expect({
+      outboxWait: spansOfRequest('outbox wait').length,
+      relay: spansOfRequest('outbox relay').length,
+      queueWait: spansOfRequest('queue wait').length,
+    }).toEqual({ outboxWait: 1, relay: 1, queueWait: 1 });
+    broker.close();
   }, 60_000);
 
   it('reports the outbox backlog while the broker is away', async () => {

@@ -1,5 +1,5 @@
 import { trace } from '@opentelemetry/api';
-import { contextOf, TRACER } from '../telemetry/trace-context';
+import { contextOf, SCOPE } from '../telemetry/trace-context';
 
 /** Header with the instant, in epoch milliseconds, a message was published. */
 export const PUBLISHED_AT_HEADER = 'x-published-at';
@@ -12,5 +12,5 @@ export function traceQueueWait(headers: Record<string, unknown>): void {
   const publishedAt = headers[PUBLISHED_AT_HEADER];
   if (typeof publishedAt !== 'number') return;
   const options = { startTime: publishedAt };
-  trace.getTracer(TRACER).startSpan('queue wait', options, contextOf(headers.traceparent)).end();
+  trace.getTracer(SCOPE).startSpan('queue wait', options, contextOf(headers.traceparent)).end();
 }

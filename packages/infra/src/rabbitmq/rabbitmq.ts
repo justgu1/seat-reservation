@@ -155,7 +155,8 @@ export class RabbitMq {
     channel: Pick<ConfirmChannel, 'ack' | 'nack'>,
   ): Promise<void> {
     const headers = message.properties.headers ?? {};
-    traceQueueWait(headers);
+    // A redelivery was not waiting all along: it had been taken and given back.
+    if (!message.fields.redelivered) traceQueueWait(headers);
     const settlement = await handler({ body: message.content, headers }).catch((error: unknown) => {
       this.log('error', 'delivery handler failed', { error: String(error) });
       return 'requeue' as const;
