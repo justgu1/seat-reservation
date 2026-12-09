@@ -1,4 +1,5 @@
 import {
+  type Channel,
   type ChannelModel,
   type ConfirmChannel,
   connect,
@@ -36,6 +37,7 @@ export class RabbitMq {
   private publisher: ConfirmChannel | null = null;
   private readonly subscriptions: Subscription[] = [];
   private readonly inFlight = new Set<Promise<void>>();
+  private consumers: { channel: Channel; tag: string }[] = [];
   private stopping = false;
 
   constructor(
@@ -90,19 +92,32 @@ export class RabbitMq {
   /** Stops taking deliveries, lets the ones being handled finish and closes. */
   async stop(): Promise<void> {
     this.stopping = true;
+    await Promise.allSettled(this.consumers.map(({ channel, tag }) => channel.cancel(tag)));
     await Promise.allSettled([...this.inFlight]);
     await this.connection?.close();
   }
 
   private async setup(model: ChannelModel): Promise<void> {
-    const channel = await model.createConfirmChannel();
-    channel.on('error', (error) => {
-      this.log('warn', 'rabbitmq channel error', { error: error.message });
-    });
-    for (const queue of this.queues) await channel.assertQueue(queue, { durable: true });
-    for (const subscription of this.subscriptions) await this.subscribe(model, subscription);
-    this.publisher = channel;
-    this.log('info', 'rabbitmq ready');
+    const opened: Channel[] = [];
+    this.consumers = [];
+    try {
+      const channel = await model.createConfirmChannel();
+      opened.push(channel);
+      channel.on('error', (error) => {
+        this.log('warn', 'rabbitmq channel error', { error: error.message });
+      });
+      for (const queue of this.queues) await channel.assertQueue(queue, { durable: true });
+      for (const subscription of this.subscriptions) {
+        opened.push(await this.subscribe(model, subscription));
+      }
+      this.publisher = channel;
+      this.log('info', 'rabbitmq ready');
+    } catch (error) {
+      // The next attempt starts from nothing: nothing opened here may keep consuming.
+      await Promise.allSettled(opened.map((channel) => channel.close()));
+      this.consumers = [];
+      throw error;
+    }
   }
 
   private async subscribe(model: Pick<ChannelModel, 'createChannel'>, s: Subscription) {
@@ -111,13 +126,15 @@ export class RabbitMq {
       this.log('warn', 'rabbitmq consumer channel error', { error: error.message });
     });
     await channel.prefetch(s.prefetch);
-    await channel.consume(s.queue, (message) => {
+    const { consumerTag } = await channel.consume(s.queue, (message) => {
       if (!message || this.stopping) return;
       const work = this.handle(s.handler, message, channel).finally(() => {
         this.inFlight.delete(work);
       });
       this.inFlight.add(work);
     });
+    this.consumers.push({ channel, tag: consumerTag });
+    return channel;
   }
 
   private async handle(

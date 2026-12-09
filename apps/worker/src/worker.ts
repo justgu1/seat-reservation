@@ -42,22 +42,25 @@ export async function startWorker(config: WorkerConfig, log: Log): Promise<Worke
   const consumer = new PaymentConsumer(processPayment, log);
   const relayLoop = new RelayLoop(relay, config.relay.intervalMs, log);
 
-  await rabbit.consume(PAYMENT_QUEUE, config.payment.prefetch, consumer.handle);
-  await rabbit.start();
-  relayLoop.start();
-
   const ready = async () => rabbit.isReady() && (await isMongoReachable(mongo));
+  // First, so a probe gets an answer (not ready) while the broker is still unreachable.
   const health = await startHealthServer(config.port, ready);
+  const stop = async () => {
+    health.close();
+    await relayLoop.stop();
+    await rabbit.stop();
+    await mongo.close();
+  };
+
+  try {
+    await rabbit.consume(PAYMENT_QUEUE, config.payment.prefetch, consumer.handle);
+    await rabbit.start();
+    relayLoop.start();
+  } catch (error) {
+    await stop();
+    throw error;
+  }
   log('info', 'worker started');
 
-  return {
-    port: (health.address() as AddressInfo).port,
-    ready,
-    stop: async () => {
-      health.close();
-      await relayLoop.stop();
-      await rabbit.stop();
-      await mongo.close();
-    },
-  };
+  return { port: (health.address() as AddressInfo).port, ready, stop };
 }
