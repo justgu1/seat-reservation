@@ -44,6 +44,7 @@ export {
   type PaymentResult,
   type ProcessPaymentDeps,
 } from './payments/application/process-payment';
+export { TransientPaymentError } from './payments/domain/payment';
 export type { PaymentOutcome } from './payments/domain/payment';
 export type { PaymentGateway } from './payments/ports/payment-gateway';
 export {
@@ -53,3 +54,8 @@ export {
 } from './reservations/application/relay-outbox';
 export type { MessagePublisher } from './reservations/ports/message-publisher';
 export type { Resolution } from './reservations/domain/resolution';
+export {
+  ExpireHolds,
+  EXPIRATION_BATCH,
+  type ExpirationStep,
+} from './reservations/application/expire-holds';

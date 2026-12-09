@@ -1,7 +1,6 @@
 import type { MessagePublisher, ReservationCreated } from '@seat/core';
+import { PAYMENT_QUEUE } from './payment-topology';
 import type { RabbitMq } from './rabbitmq';
-
-export const PAYMENT_QUEUE = 'payment';
 
 /** What the worker reads from the `payment` queue. */
 export interface PaymentMessage {

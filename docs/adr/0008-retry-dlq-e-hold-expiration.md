@@ -5,7 +5,7 @@ O worker consome a fila `payment`. Tudo o que não é resposta final do gateway 
 **Topologia**, em filas clássicas duráveis:
 
 - `payment`: recebe `ReservationCreated`.
-- `payment.retry.<n>`: uma fila por degrau de backoff, com TTL fixo na fila e dead-letter de volta para a `payment`. Uma fila por degrau evita que um TTL longo segure um curto.
+- `payment.retry.<n>.<delay>`: uma fila por degrau de backoff, com TTL fixo na fila (o delay no nome, porque o TTL de uma fila existente não muda) e dead-letter de volta para a `payment`. Uma fila por degrau evita que um TTL longo segure um curto.
 - `payment.dlq`: sem consumidor, só para inspeção; não há reprocessamento automático.
 
 O worker publica na fila de retry ou na DLQ com publisher confirm e só então dá ack na original.

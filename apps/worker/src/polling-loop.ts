@@ -1,17 +1,17 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { RelayOutbox } from '@seat/core';
 import type { Log } from '@seat/infra';
 
 /**
- * Runs the relay on every replica: keeps going without pause while there are messages, and
- * waits `intervalMs` when there are none, when the broker did not confirm, or on any error.
+ * Runs a job on every replica: `step` answers whether there may be more to do, and the loop
+ * keeps going without pause while so; otherwise, and on any error, it waits `intervalMs`.
  */
-export class RelayLoop {
+export class PollingLoop {
   private readonly abort = new AbortController();
   private running: Promise<void> | null = null;
 
   constructor(
-    private readonly relay: RelayOutbox,
+    private readonly name: string,
+    private readonly step: () => Promise<boolean>,
     private readonly intervalMs: number,
     private readonly log: Log,
   ) {}
@@ -20,7 +20,7 @@ export class RelayLoop {
     this.running = this.run();
   }
 
-  /** Lets the message being relayed finish. */
+  /** Lets the step being run finish. */
   async stop(): Promise<void> {
     this.abort.abort();
     await this.running;
@@ -28,11 +28,11 @@ export class RelayLoop {
 
   private async run(): Promise<void> {
     while (!this.abort.signal.aborted) {
-      const step = await this.relay.step().catch((error: unknown) => {
-        this.log('error', 'outbox relay failed', { error: String(error) });
-        return 'FAILED' as const;
+      const more = await this.step().catch((error: unknown) => {
+        this.log('error', `${this.name} failed`, { error: String(error) });
+        return false;
       });
-      if (step === 'PUBLISHED') continue;
+      if (more) continue;
       await sleep(this.intervalMs, undefined, { signal: this.abort.signal }).catch(() => undefined);
     }
   }

@@ -9,9 +9,11 @@ export function startHealthServer(port: number, ready: () => Promise<boolean>): 
     };
     if (request.url === '/health/live') send(200, true);
     else if (request.url === '/health/ready') {
-      void ready().then((ok) => {
-        send(ok ? 200 : 503, ok);
-      });
+      void ready()
+        .catch(() => false)
+        .then((ok) => {
+          send(ok ? 200 : 503, ok);
+        });
     } else send(404, false);
   });
   return new Promise((resolve) => {

@@ -26,6 +26,7 @@ import { JsonLogger } from './logging/json-logger';
 import { ErrorFilter } from './http/error.filter';
 import { EventsController } from './events/events.controller';
 import { ReservationsController } from './reservations/reservations.controller';
+import { Draining } from './health/draining';
 import { HealthController } from './health/health.controller';
 
 const ADAPTERS = Symbol('ADAPTERS');
@@ -41,6 +42,7 @@ export class ApiModule implements OnApplicationShutdown {
       providers: [
         { provide: MongoClient, useFactory: () => createMongoClient(config.mongodbUri) },
         { provide: ADAPTERS, useFactory: createMongoAdapters, inject: [MongoClient] },
+        Draining,
         { provide: APP_FILTER, useClass: ErrorFilter },
         {
           provide: CreateEvent,

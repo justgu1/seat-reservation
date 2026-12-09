@@ -16,6 +16,9 @@ x-app: &app
     PAYMENT_MIN_LATENCY_MS: ${PAYMENT_MIN_LATENCY_MS:-200}
     PAYMENT_MAX_LATENCY_MS: ${PAYMENT_MAX_LATENCY_MS:-1500}
     PAYMENT_DECLINE_RATE: ${PAYMENT_DECLINE_RATE:-0.2}
+    PAYMENT_TRANSIENT_ERROR_RATE: ${PAYMENT_TRANSIENT_ERROR_RATE:-0}
+    PAYMENT_RETRY_DELAYS_MS: ${PAYMENT_RETRY_DELAYS_MS:-1000,5000,15000}
+    EXPIRATION_INTERVAL_MS: ${EXPIRATION_INTERVAL_MS:-5000}
 
 services:
   mongo:
@@ -95,6 +98,7 @@ services:
       timeout: 5s
       retries: 10
       start_period: 5s
+    stop_grace_period: 15s
     mem_limit: 256m
     restart: unless-stopped
 

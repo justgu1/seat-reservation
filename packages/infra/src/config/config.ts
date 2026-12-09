@@ -64,9 +64,16 @@ const workerEnv = mongoEnv
     PAYMENT_MIN_LATENCY_MS: z.coerce.number().int().min(0).max(60_000).default(200),
     PAYMENT_MAX_LATENCY_MS: z.coerce.number().int().min(0).max(60_000).default(1500),
     PAYMENT_DECLINE_RATE: z.coerce.number().min(0).max(1).default(0.2),
+    PAYMENT_TRANSIENT_ERROR_RATE: z.coerce.number().min(0).max(1).default(0),
+    PAYMENT_RETRY_DELAYS_MS: z
+      .string()
+      .default('1000,5000,15000')
+      .transform((list) => list.split(',').map((delay) => Number(delay.trim())))
+      .pipe(z.array(z.number().int().min(1).max(3_600_000)).min(1).max(10)),
     PAYMENT_PREFETCH: z.coerce.number().int().min(1).max(1000).default(10),
     RELAY_INTERVAL_MS: z.coerce.number().int().min(10).max(60_000).default(500),
     RELAY_LEASE_MS: z.coerce.number().int().min(1000).max(600_000).default(10_000),
+    EXPIRATION_INTERVAL_MS: z.coerce.number().int().min(10).max(600_000).default(5000),
   })
   .refine((env) => env.PAYMENT_MIN_LATENCY_MS <= env.PAYMENT_MAX_LATENCY_MS, {
     path: ['PAYMENT_MIN_LATENCY_MS'],
@@ -82,10 +89,15 @@ export interface WorkerConfig {
     minLatencyMs: number;
     maxLatencyMs: number;
     declineRate: number;
+    transientErrorRate: number;
+    /** One retry per delay, in order, before the reservation is given up. */
+    retryDelaysMs: number[];
     /** Deliveries handled at once by one worker. */
     prefetch: number;
   };
   relay: { intervalMs: number; leaseMs: number };
+  /** The Hold expiration sweep. */
+  expiration: { intervalMs: number };
 }
 
 export function loadWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
@@ -98,8 +110,11 @@ export function loadWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
       minLatencyMs: parsed.PAYMENT_MIN_LATENCY_MS,
       maxLatencyMs: parsed.PAYMENT_MAX_LATENCY_MS,
       declineRate: parsed.PAYMENT_DECLINE_RATE,
+      transientErrorRate: parsed.PAYMENT_TRANSIENT_ERROR_RATE,
+      retryDelaysMs: parsed.PAYMENT_RETRY_DELAYS_MS,
       prefetch: parsed.PAYMENT_PREFETCH,
     },
     relay: { intervalMs: parsed.RELAY_INTERVAL_MS, leaseMs: parsed.RELAY_LEASE_MS },
+    expiration: { intervalMs: parsed.EXPIRATION_INTERVAL_MS },
   };
 }
