@@ -17,7 +17,7 @@ Sem passo manual. O comando só retorna com a API respondendo.
 | O quê | Onde |
 |---|---|
 | API, distribuída entre as réplicas | http://localhost:8080 |
-| Grafana | http://localhost:3000 |
+| Grafana (abre na Visão geral) | http://localhost:3000 |
 | Painel do RabbitMQ (só na máquina local) | http://127.0.0.1:15672 |
 
 Para parar e apagar os dados: `docker compose down -v`.
@@ -62,6 +62,20 @@ A API e o worker enviam métricas, logs e traces por OTLP só ao OpenTelemetry C
 - **Filas**: o Prometheus coleta o plugin do RabbitMQ (`rabbitmq_detailed_queue_messages`, `rabbitmq_detailed_queue_consumers`), fila a fila.
 - **Logs**: JSON no stdout e no Loki, com `trace_id`, `span_id` e serviço. Uma linha por requisição (método, rota, status, código do erro, duração e réplica) e uma por mudança de estado da Reservation (`reservationId`, `eventId`, estado, Cancellation reason, tentativas de pagamento e tempo desde o `createdAt`). Nunca corpos nem headers.
 - **Traces**: um só por Reservation, da requisição ao resultado, passando pelo outbox, pela fila e pelos retries ([ADR 0012](docs/adr/0012-um-trace-por-reservation-atraves-da-fila.md)). `outbox wait` e `queue wait` mostram as esperas (a segunda inclui o atraso do retry). Cada Hold expiration abre o próprio trace, `hold expiration`, com um link para o da requisição. No Grafana, do log para o trace (campo `trace_id`) e do trace para os logs.
+
+#### Visão geral e alertas
+
+O Grafana abre no dashboard **Visão geral** ([ADR 0013](docs/adr/0013-tres-dashboards-no-grafana.md)), em [`infra/grafana/dashboards`](infra/grafana/dashboards): totais do período, a jornada API → Outbox → Fila → Worker → Resultado da esquerda para a direita, as rotas e os logs e traces. Para ver numa TV, http://localhost:3000/d/seat-overview?kiosk cabe em 1920×1080 sem rolar a página (os logs, os traces e a lista de alertas rolam dentro do próprio painel). A variável **Percentil por rota** escolhe p50, p95 ou p99 no gráfico por rota. As edições vão no arquivo: a interface não salva.
+
+Os alertas ficam em [`infra/grafana/provisioning/alerting`](infra/grafana/provisioning/alerting) e aparecem só no Grafana, sem notificação externa. A lista da Visão geral mostra os que estão pendentes ou disparados; todos estão em **Alerting → Alert rules**.
+
+| Alerta | Dispara quando |
+|---|---|
+| 5xx acima de 1% | no último minuto, por 30 s |
+| p95 de rota acima de 1 s | numa rota qualquer, por 1 min |
+| Mensagem na payment.dlq | há mensagem na DLQ |
+| Outbox pendente há mais de 30 s | a mensagem mais antiga passa de 30 s |
+| Fila payment sem consumidor | nenhum worker consome por 30 s, ou o RabbitMQ não responde |
 
 #### Mudar `PAYMENT_RETRY_DELAYS_MS`
 
@@ -120,7 +134,7 @@ Mais detalhes: [`docs/adr/`](docs/adr), [`docs/specs/`](docs/specs) e o vocabul�
 - **Sem alta disponibilidade.** MongoDB, RabbitMQ e observabilidade têm uma instância: perder o container do banco é perder os dados até ele voltar.
 - **Sem autenticação.** Por isso a Idempotency Key é global e dois clientes que escolham a mesma chave colidem. Use um UUID.
 - **Sem rate limit**, de propósito: o k6 trata `429` como falha.
-- **O relay e a expiração de reservas dependem de um worker no ar.**
+- **O relay e a expiração de reservas dependem de um worker no ar.** As métricas do outbox também são medidas por ele: sem nenhum worker, a Visão geral mostra "sem worker" e quem avisa é o alerta de fila sem consumidor, não o do outbox.
 - **O gateway pode ser chamado duas vezes** em entregas simultâneas ou repetidas; o `reservationId` é a chave de idempotência, então a cobrança é uma só e só um resultado é gravado.
 - **Sem estorno.** Uma aprovação que chega depois do cancelamento é registrada (`approvalDiscardedAt`, log e métrica), mas nada é devolvido.
 - **A DLQ não é reprocessada sozinha**: serve para inspeção.
