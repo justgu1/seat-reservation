@@ -2,7 +2,7 @@
 
 O `compose.yaml` da raiz sobe tudo a partir de um clone limpo, com MongoDB, RabbitMQ e nginx próprios, porque a avaliação depende disso. Ele é também o ambiente de desenvolvimento: o projeto é uma exceção ao padrão de usar o `infra-local`. Só `8080` (nginx), `3000` (Grafana) e `127.0.0.1:15672` (painel do RabbitMQ) são publicados no host.
 
-**Ordem de subida**: `mongo` saudável → `migrate` concluído → `api` e `worker`. O `worker` espera também o `rabbitmq` saudável; a `api` não depende dele. O `nginx` espera a `api` saudável, então o `docker compose up -d` só retorna com a API pronta. Ninguém depende da observabilidade. Os serviços de longa duração têm `restart: unless-stopped`, e o `worker` não tem healthcheck.
+**Ordem de subida**: `mongo` saudável → `migrate` concluído → `api` e `worker`. O `worker` espera também o `rabbitmq` saudável; a `api` não depende dele. O `nginx` espera a `api` saudável, e um serviço `gateway-ready`, que termina na hora, espera o `nginx` saudável: assim o `docker compose up -d` só retorna com a API respondendo em `:8080`. O `depends_on` só ordena a subida: o `up -d` retorna logo depois de iniciar o `nginx`, que leva cerca de 100 ms para escutar. Medido em subidas do zero (volumes novos e `--build`), 6 de 8 primeiras chamadas em `:8080` foram recusadas. O `up --wait`, com um healthcheck no `nginx`, também resolveria, mas o comando da avaliação é fixo e não o tem; e o Compose reporta como erro, no `--wait`, o serviço que termina com sucesso sem que outro dependa dele (o `gateway-ready`). Ninguém depende da observabilidade. Os serviços de longa duração têm `restart: unless-stopped`, e o `worker` não tem healthcheck.
 
 **Balanceador**: o nginx acompanha as réplicas com `server api:<porta> resolve` no upstream e não retenta um POST já enviado.
 
@@ -16,6 +16,8 @@ O `compose.yaml` da raiz sobe tudo a partir de um clone limpo, com MongoDB, Rabb
 | `api` (3 réplicas), `worker` (2 réplicas) | 256 MB cada |
 | `otel-collector` | 256 MB |
 | `nginx` | 64 MB |
+| `migrate` (roda e termina) | 256 MB |
+| `gateway-ready` (roda e termina) | 16 MB |
 
 **Desligamento** no `SIGTERM`:
 

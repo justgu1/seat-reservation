@@ -50,7 +50,7 @@ Um monorepo com uma imagem só, um `compose.yaml` autossuficiente que sobe tudo 
 **Compose** ([ADR 0003](../adr/0003-mongodb-em-replica-set-de-um-no.md), [ADR 0011](../adr/0011-migrations-e-seed-em-servico-proprio.md), [ADR 0014](../adr/0014-compose-autossuficiente-com-limites-de-memoria.md))
 
 - Serviços: `mongo` (replica set de um nó, iniciado por healthcheck idempotente), `rabbitmq`, `migrate`, `api`, `worker`, `nginx` e a [observabilidade](observabilidade.md).
-- Ordem: `mongo` saudável → `migrate` concluído → `api` e `worker`; o `worker` espera o `rabbitmq`, a `api` não; o `nginx` espera a `api` saudável; ninguém depende da observabilidade.
+- Ordem: `mongo` saudável → `migrate` concluído → `api` e `worker`; o `worker` espera o `rabbitmq`, a `api` não; o `nginx` espera a `api` saudável, e o `gateway-ready` espera o `nginx`; ninguém depende da observabilidade.
 - Publicados no host só `8080`, `3000` e `127.0.0.1:15672`.
 - Limites só de memória, conforme a tabela do ADR 0014 (cerca de 5,3 GB).
 - `restart: unless-stopped` nos serviços de longa duração; o `worker` não tem healthcheck.

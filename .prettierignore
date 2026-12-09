@@ -1,0 +1,8 @@
+# Material do desafio e documentos: ficam como foram escritos.
+*.md
+docs/
+k6/
+openapi.yaml
+scripts/
+dist/
+.claude/

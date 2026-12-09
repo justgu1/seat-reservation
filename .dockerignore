@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/test
+**/*.tsbuildinfo
+.git
+.claude
+.env
+docs
+k6

@@ -24,3 +24,10 @@ Contexto único: `GLOSSARY.md` na raiz e ADRs em `docs/adr/`. Specs em `docs/spe
 - Logs JSON com `trace_id` e `span_id`; nenhum dado pessoal na telemetria; o app funciona sem o coletor.
 - Sem rate limit nas rotas: o k6 trata `429` como falha.
 - Commits sem coautoria do Claude.
+
+## Desenvolvimento
+
+- O repo fica no WSL (`~/orca/seat-reservation`), onde está o Docker.
+- Node 24 (`.node-version`), sem trocar o do sistema: `~/.local/bin/fnm exec --using=24.22.2 -- npm run quality`.
+- `npm test` compila antes (`pretest`): o teste de boot executa o `dist/` como o container.
+- Stack: `docker compose up -d --build --scale api=3`; remover com `docker compose down -v` (só os volumes deste projeto).
