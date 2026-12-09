@@ -17,7 +17,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint --max-warnings 0 . && jscpd apps packages",
     "pretest": "npm run build",
-    "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js",
+    "test": "jest",
     "quality": "npm run format:check && npm run typecheck && npm run lint && npm test"
   },
   "devDependencies": {

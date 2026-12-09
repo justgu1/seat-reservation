@@ -29,5 +29,5 @@ Contexto único: `GLOSSARY.md` na raiz e ADRs em `docs/adr/`. Specs em `docs/spe
 
 - O repo fica no WSL (`~/orca/seat-reservation`), onde está o Docker.
 - Node 24 (`.node-version`), sem trocar o do sistema: `~/.local/bin/fnm exec --using=24.22.2 -- npm run quality`.
-- `npm test` compila antes (`pretest`) e usa `--experimental-vm-modules`: o driver do MongoDB faz `import()` dentro do Jest.
+- `npm test` compila antes (`pretest`): o teste de boot executa o `dist/` como o container.
 - Stack: `docker compose up -d --build --scale api=3`; remover com `docker compose down -v` (só os volumes deste projeto).

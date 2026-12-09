@@ -21,7 +21,10 @@ describe('boot with invalid configuration', () => {
   ])('refuses to start when %s', (_case, env, variable) => {
     const result = boot(env);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(variable);
+    expect({ status: result.status, signal: result.signal, stderr: result.stderr }).toEqual({
+      status: 1,
+      signal: null,
+      stderr: expect.stringContaining(variable) as string,
+    });
   });
 });
