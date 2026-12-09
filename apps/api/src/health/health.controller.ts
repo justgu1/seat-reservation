@@ -21,7 +21,7 @@ export class HealthController {
 
   @Get('ready')
   async ready(): Promise<Health> {
-    if (this.draining.isActive || !(await isMongoReachable(this.mongo))) {
+    if (this.draining.isDraining || !(await isMongoReachable(this.mongo))) {
       throw new ServiceUnavailableException({ status: 'unavailable' });
     }
     return { status: 'ok' };

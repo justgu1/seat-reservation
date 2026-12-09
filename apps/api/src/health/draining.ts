@@ -5,7 +5,7 @@ import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 export class Draining implements OnModuleDestroy {
   private active = false;
 
-  get isActive(): boolean {
+  get isDraining(): boolean {
     return this.active;
   }
 

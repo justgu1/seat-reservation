@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { mongoUri } from '../../api/test/support/mongo';
@@ -7,6 +8,14 @@ import { startStack, type Stack } from './support/stack';
 // Runs the compiled process, as the container does; `npm test` builds it first.
 const MAIN = join(__dirname, '../dist/main.js');
 const PAYMENT_MS = 3000;
+
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as { port: number };
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
 
 describe('SIGTERM on the worker process', () => {
   let stack: Stack;
@@ -23,7 +32,7 @@ describe('SIGTERM on the worker process', () => {
         PATH: process.env.PATH,
         MONGODB_URI: mongoUri(stack.mongo),
         RABBITMQ_URL: stack.rabbit.getAmqpUrl(),
-        PORT: '38431',
+        PORT: String(await freePort()),
         RELAY_INTERVAL_MS: '50',
         PAYMENT_MIN_LATENCY_MS: String(PAYMENT_MS),
         PAYMENT_MAX_LATENCY_MS: String(PAYMENT_MS),
