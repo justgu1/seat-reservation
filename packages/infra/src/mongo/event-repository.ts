@@ -1,6 +1,6 @@
 import type { Event, EventRepository } from '@seat/core';
 import type { Db, UUID } from 'mongodb';
-import { parseUuid } from './ids';
+import { parseUuid, toUuid } from './ids';
 import { ScopedCollection } from './scoped-collection';
 
 interface EventDocument {
@@ -21,9 +21,7 @@ export class MongoEventRepository implements EventRepository {
 
   async insert(event: Event): Promise<void> {
     const { id, ...rest } = event;
-    const _id = parseUuid(id);
-    if (!_id) throw new Error(`Not a UUID: ${id}`);
-    await this.events.insertOne({ _id, ...rest });
+    await this.events.insertOne({ _id: toUuid(id), ...rest });
   }
 
   async findById(id: string): Promise<Event | null> {

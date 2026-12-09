@@ -1,4 +1,4 @@
-import { requireEvent } from './get-event';
+import { requireEvent } from './require-event';
 import type { EventRepository, SeatRepository } from './ports';
 import type { SeatView } from './views';
 

@@ -1,6 +1,6 @@
 import type { Seat, SeatCounters, SeatRepository, SeatStatus } from '@seat/core';
 import type { Db, UUID } from 'mongodb';
-import { parseUuid } from './ids';
+import { toUuid } from './ids';
 import { ScopedCollection } from './scoped-collection';
 
 interface SeatDocument {
@@ -10,12 +10,6 @@ interface SeatDocument {
   number: number;
   status: SeatStatus;
   reservationId: UUID | null;
-}
-
-function toUuid(id: string): UUID {
-  const uuid = parseUuid(id);
-  if (!uuid) throw new Error(`Not a UUID: ${id}`);
-  return uuid;
 }
 
 export class MongoSeatRepository implements SeatRepository {

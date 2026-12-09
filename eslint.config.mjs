@@ -68,7 +68,8 @@ export default tseslint.config(
   },
   {
     files: ['**/*.ts'],
-    ignores: ['packages/infra/src/mongo/scoped-collection.ts'],
+    // Tests may arrange database state directly.
+    ignores: ['packages/infra/src/mongo/scoped-collection.ts', '**/test/**'],
     rules: {
       'no-restricted-imports': ['error', { paths: [COLLECTION_ONLY_IN_WRAPPER] }],
       'no-restricted-syntax': [

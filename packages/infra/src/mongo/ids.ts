@@ -19,3 +19,10 @@ export class UuidV7Generator implements IdGenerator {
 export function parseUuid(id: string): UUID | null {
   return CANONICAL_UUID.test(id) ? new UUID(id) : null;
 }
+
+/** For ids that came from this system, where a malformed one is a bug. */
+export function toUuid(id: string): UUID {
+  const uuid = parseUuid(id);
+  if (!uuid) throw new Error(`Not a UUID: ${id}`);
+  return uuid;
+}

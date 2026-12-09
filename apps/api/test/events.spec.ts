@@ -1,7 +1,8 @@
+import { UUID } from 'mongodb';
 import type { Test } from 'supertest';
 import { startApi, type TestApi } from './support/api';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const valid = { name: 'Rock in Rio', startsAt: '2027-09-01T20:00:00Z', rows: 3, seatsPerRow: 4 };
 
 async function expectError(pending: Test, status: number, code: string): Promise<void> {
@@ -38,7 +39,7 @@ describe('events', () => {
 
       expect(res.headers.etag).toBe('"1"');
       expect(res.body).toEqual({
-        id: expect.stringMatching(UUID) as string,
+        id: expect.stringMatching(UUID_V7) as string,
         name: 'Rock in Rio',
         startsAt: '2027-09-01T20:00:00.000Z',
         version: 1,
@@ -62,6 +63,7 @@ describe('events', () => {
       ['a missing field', { name: 'x', startsAt: valid.startsAt, rows: 1 }],
       ['an empty name', { ...valid, name: '' }],
       ['a name over 200 characters', { ...valid, name: 'x'.repeat(201) }],
+      ['a date that does not exist', { ...valid, startsAt: '2027-02-31T10:00:00Z' }],
       ['a date that is not a date-time', { ...valid, startsAt: '2027-09-01' }],
       ['zero rows', { ...valid, rows: 0 }],
       ['27 rows', { ...valid, rows: 27 }],
@@ -90,6 +92,29 @@ describe('events', () => {
         version: 1,
         seats: { total: 12, available: 12, held: 0, sold: 0 },
       });
+    });
+
+    it('counts held and sold seats apart from the available ones', async () => {
+      const { id } = await create({ rows: 1, seatsPerRow: 5 });
+      const seats = api.client.db().collection('seats');
+      const eventId = new UUID(id);
+      await seats.updateMany(
+        { eventId, seatId: { $in: ['A1', 'A2'] } },
+        { $set: { status: 'HELD' } },
+      );
+      await seats.updateMany({ eventId, seatId: 'A3' }, { $set: { status: 'SOLD' } });
+
+      const event = (await api.http().get(`/events/${id}`)).body as { seats: unknown };
+      const map = (await api.http().get(`/events/${id}/seats`)).body as { status: string }[];
+
+      expect(event.seats).toEqual({ total: 5, available: 2, held: 2, sold: 1 });
+      expect(map.map((seat) => seat.status)).toEqual([
+        'HELD',
+        'HELD',
+        'SOLD',
+        'AVAILABLE',
+        'AVAILABLE',
+      ]);
     });
 
     it('keeps events apart', async () => {
