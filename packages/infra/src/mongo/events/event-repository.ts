@@ -41,7 +41,7 @@ export class MongoEventRepository implements EventRepository {
       _id &&
       (await this.events.findOneAndUpdate(
         { _id, version: expectedVersion },
-        { $set, $inc: { version: 1 } },
+        Object.keys($set).length > 0 ? { $set, $inc: { version: 1 } } : { $inc: { version: 1 } },
       ));
     return doc ? toEvent(doc) : null;
   }

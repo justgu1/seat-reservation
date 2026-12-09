@@ -56,7 +56,10 @@ export class EventsController {
     return toBody(await this.getEvent.execute(id), res);
   }
 
-  /** Checks in order: 428 (no header), 400 (header, body), 404 and 412 (use case). */
+  /**
+   * Checks in order: 428 (no header), 400 (header, body), 404 and 412 (use case). A body that is
+   * not even JSON is refused by Express before this runs, so it answers 400 even without header.
+   */
   @Patch(':id')
   async update(
     @Param('id') id: string,

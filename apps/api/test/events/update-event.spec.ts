@@ -93,6 +93,28 @@ describe('editing an event', () => {
     expect({ name: current.name, version: current.version }).toEqual({ name: 'Novo', version: 2 });
   });
 
+  it('tells the current version in the 412 message', async () => {
+    const event = await create();
+    await patch(event.id, '"1"').expect(200);
+
+    const res = await patch(event.id, '"1"');
+
+    expect(res.body).toEqual({ code: 'VERSION_MISMATCH', message: 'Versão atual é 2' });
+  });
+
+  it('answers 400 for a body that is not JSON, which Express refuses before the checks', async () => {
+    const event = await create();
+
+    const res = await api
+      .http()
+      .patch(`/events/${event.id}`)
+      .set('If-Match', '"1"')
+      .set('Content-Type', 'application/json')
+      .send('{bad json');
+
+    expectError(res, 400, 'VALIDATION_ERROR');
+  });
+
   it('answers 412 for a version that was never reached', async () => {
     const event = await create();
 
