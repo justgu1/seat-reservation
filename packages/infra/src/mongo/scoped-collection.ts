@@ -7,6 +7,7 @@ import type {
   Filter,
   FindCursor,
   OptionalUnlessRequiredId,
+  Sort,
   UpdateFilter,
   WithId,
 } from 'mongodb';
@@ -49,6 +50,27 @@ export class ScopedCollection<T extends Document> {
       session: requireTransaction(),
     });
     return result.modifiedCount;
+  }
+
+  /** Whether the one matching document changed, in one atomic step. */
+  async updateOne(filter: Filter<T>, update: UpdateFilter<T>): Promise<boolean> {
+    const result = await this.collection.updateOne(filter, update, {
+      session: requireTransaction(),
+    });
+    return result.modifiedCount === 1;
+  }
+
+  /**
+   * Takes one document with an atomic update, oldest by `sort` first. A single-document update
+   * needs no transaction, so this is for work that must not wait for one (the outbox lease).
+   */
+  claimOne(filter: Filter<T>, update: UpdateFilter<T>, sort: Sort): Promise<WithId<T> | null> {
+    return this.collection.findOneAndUpdate(filter, update, { sort, returnDocument: 'after' });
+  }
+
+  /** Atomic update of one document, outside any transaction (see `claimOne`). */
+  async updateOneAtomic(filter: Filter<T>, update: UpdateFilter<T>): Promise<void> {
+    await this.collection.updateOne(filter, update);
   }
 
   /** Atomic conditional update of one document: the updated one, or `null` if none matched. */

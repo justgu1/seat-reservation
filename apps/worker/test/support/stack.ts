@@ -1,0 +1,90 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { RabbitMQContainer, type StartedRabbitMQContainer } from '@testcontainers/rabbitmq';
+import type { StartedMongoDBContainer } from '@testcontainers/mongodb';
+import type { WorkerConfig } from '@seat/infra';
+import request from 'supertest';
+import { createApiApp } from '../../../api/src/app';
+import { migrate, mongoUri, startMongo } from '../../../api/test/support/mongo';
+import { startWorker, type Worker } from '../../src/worker';
+import { startToggleProxy } from './toggle-proxy';
+
+type Settings = Partial<Pick<WorkerConfig, 'payment' | 'relay'>>;
+
+/** The exact RabbitMQ image, digest included, that compose.yaml runs. */
+function composeRabbitImage(): string {
+  const compose = readFileSync(join(__dirname, '../../../../compose.yaml'), 'utf8');
+  const image = /image: (rabbitmq:\S+)/.exec(compose)?.[1];
+  if (!image) throw new Error('compose.yaml has no rabbitmq image');
+  return image;
+}
+
+const FAST: Required<Settings> = {
+  payment: { minLatencyMs: 0, maxLatencyMs: 20, declineRate: 0, prefetch: 10 },
+  relay: { intervalMs: 50, leaseMs: 2000 },
+};
+
+export interface Stack {
+  mongo: StartedMongoDBContainer;
+  rabbit: StartedRabbitMQContainer;
+  /** Between the workers and the broker, so the broker can be taken away. */
+  broker: Awaited<ReturnType<typeof startToggleProxy>>;
+  http: () => ReturnType<typeof request>;
+  /** A worker over this stack, with fast timings unless told otherwise. */
+  startWorker: (settings?: Settings) => Promise<Worker>;
+  stop: () => Promise<void>;
+}
+
+/** The API, MongoDB and RabbitMQ for real; workers are started by each test. */
+export async function startStack(): Promise<Stack> {
+  const [mongo, rabbit] = await Promise.all([
+    startMongo(),
+    new RabbitMQContainer(composeRabbitImage()).start(),
+  ]);
+  migrate(mongoUri(mongo));
+  const broker = await startToggleProxy(rabbit.getHost(), rabbit.getMappedPort(5672));
+  const app = await createApiApp({ mongodbUri: mongoUri(mongo), port: 0, holdTtlSeconds: 120 });
+  await app.init();
+  const server = app.getHttpServer() as Parameters<typeof request>[0];
+  const workers: Worker[] = [];
+
+  return {
+    mongo,
+    rabbit,
+    broker,
+    http: () => request(server),
+    startWorker: async (settings = {}) => {
+      const worker = await startWorker(
+        {
+          mongodbUri: mongoUri(mongo),
+          rabbitmqUrl: `amqp://guest:guest@127.0.0.1:${String(broker.port)}`,
+          port: 0,
+          ...FAST,
+          ...settings,
+        },
+        () => undefined,
+      );
+      workers.push(worker);
+      return worker;
+    },
+    stop: async () => {
+      await Promise.all(workers.map((worker) => worker.stop()));
+      await app.close();
+      broker.close();
+      await Promise.all([mongo.stop(), rabbit.stop()]);
+    },
+  };
+}
+
+export async function eventually<T>(
+  read: () => Promise<T>,
+  done: (value: T) => boolean,
+  timeoutMs = 15_000,
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = await read();
+    if (done(value) || Date.now() > deadline) return value;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}

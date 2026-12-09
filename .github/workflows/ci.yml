@@ -28,13 +28,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Sobe a stack
-        run: docker compose up -d --build --scale api=3
+        run: docker compose up -d --build --scale api=3 --scale worker=2
       - name: Confere o health pelo balanceador
         run: |
           curl --fail --show-error --silent http://localhost:8080/health/live
           curl --fail --show-error --silent http://localhost:8080/health/ready
       - name: k6 lost-update (edições concorrentes do Event)
         run: docker run --rm --network host -v "$PWD/k6:/scripts:ro" grafana/k6:2.4.0 run /scripts/lost-update.js
+      - name: k6 double-booking (disputa pelos mesmos assentos)
+        run: docker run --rm --network host -v "$PWD/k6:/scripts:ro" grafana/k6:2.4.0 run /scripts/double-booking.js
+      - name: k6 idempotency (reenvio com a mesma chave)
+        run: docker run --rm --network host -v "$PWD/k6:/scripts:ro" grafana/k6:2.4.0 run /scripts/idempotency.js
       - name: Guarda os logs
         if: failure()
         run: docker compose logs --no-color > compose.log

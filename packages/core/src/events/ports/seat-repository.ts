@@ -9,6 +9,10 @@ export interface SeatRepository {
    * Seats already held stay so; the caller rolls the transaction back. Inside `UnitOfWork.run`.
    */
   hold(eventId: string, seatIds: string[], reservationId: string): Promise<string[]>;
+  /** HELD by the reservation → SOLD, for good. Inside `UnitOfWork.run`. */
+  sell(reservationId: string): Promise<void>;
+  /** HELD by the reservation → AVAILABLE, with no reservation. Inside `UnitOfWork.run`. */
+  release(reservationId: string): Promise<void>;
   countersOf(eventId: string): Promise<SeatCounters>;
   /** In natural order: `A1`, `A2`, … `A10`, `B1`. */
   listOf(eventId: string): Promise<Seat[]>;
