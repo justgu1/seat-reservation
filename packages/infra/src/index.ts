@@ -10,6 +10,10 @@ export { createMongoAdapters, type MongoAdapters } from './mongo/adapters';
 export { createMongoClient, isMongoReachable } from './mongo/client';
 export { DEMO_EVENT_ID } from './seed/seed-demo';
 export type { Log } from './log';
+export { createLogger, logWith } from './logging/logger';
+export { observeOutbox } from './telemetry/outbox-gauges';
+export { reservationTelemetry } from './telemetry/reservation-telemetry';
+export { activeTraceparent } from './telemetry/trace-context';
 export { SimulatedPaymentGateway } from './payments/simulated-payment-gateway';
 export {
   RabbitMq,

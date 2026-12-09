@@ -14,7 +14,7 @@ import { UuidV7Generator } from './ids';
 import { MongoSeatRepository } from './events/seat-repository';
 import { SystemClock } from './clock';
 import { MongoIdempotencyKeyRepository } from './reservations/idempotency-key-repository';
-import { MongoOutboxRepository } from './reservations/outbox-repository';
+import { MongoOutboxRepository, type OutboxBacklog } from './reservations/outbox-repository';
 import { MongoReservationRepository } from './reservations/reservation-repository';
 import { MongoUnitOfWork } from './unit-of-work';
 
@@ -24,7 +24,7 @@ export interface MongoAdapters {
   seats: SeatRepository;
   reservations: ReservationRepository;
   idempotencyKeys: IdempotencyKeyRepository;
-  outbox: OutboxRepository;
+  outbox: OutboxRepository & OutboxBacklog;
   ids: IdGenerator;
   clock: Clock;
 }

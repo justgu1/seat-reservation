@@ -8,6 +8,7 @@ import type { IdGenerator } from '../../shared/id-generator';
 import type { UnitOfWork } from '../../shared/unit-of-work';
 import {
   newReservation,
+  type Reservation,
   type ReservationRequest,
   requestFingerprint,
   reservationCreated,
@@ -16,6 +17,7 @@ import {
   type IdempotencyKeyRepository,
   IdempotencyKeyTaken,
 } from '../ports/idempotency-key-repository';
+import type { ReservationObserver } from '../ports/reservation-observer';
 import type { OutboxRepository } from '../ports/outbox-repository';
 import type { ReservationRepository } from '../ports/reservation-repository';
 import { type ReservationView, toReservationView } from './views';
@@ -27,6 +29,7 @@ export interface CreateReservationDeps {
   reservations: ReservationRepository;
   idempotencyKeys: IdempotencyKeyRepository;
   outbox: OutboxRepository;
+  observer: Pick<ReservationObserver, 'created' | 'replayed'>;
   ids: IdGenerator;
   clock: Clock;
   holdTtlSeconds: number;
@@ -45,7 +48,9 @@ export class CreateReservation {
     if (replay) return replay;
     await this.requireKnownSeats(request);
     try {
-      return await this.reserve(request, idempotencyKey, fingerprint);
+      const reservation = await this.reserve(request, idempotencyKey, fingerprint);
+      this.deps.observer.created(reservation);
+      return toReservationView(reservation);
     } catch (error) {
       if (!(error instanceof IdempotencyKeyTaken)) throw error;
       // Another request committed the key between our look and our write.
@@ -66,6 +71,7 @@ export class CreateReservation {
     // Key and reservation commit together: a key without its reservation is damaged data, and
     // saying "in progress" for it would make the client retry for the whole TTL.
     if (!reservation) throw new Error(`Idempotency Key ${key} points to a missing reservation`);
+    this.deps.observer.replayed();
     return toReservationView(reservation);
   }
 
@@ -82,7 +88,7 @@ export class CreateReservation {
     request: ReservationRequest,
     key: string,
     fingerprint: string,
-  ): Promise<ReservationView> {
+  ): Promise<Reservation> {
     const { unitOfWork, seats, reservations, idempotencyKeys, outbox, ids, clock } = this.deps;
     return unitOfWork.run(async () => {
       const reservation = newReservation(
@@ -102,7 +108,7 @@ export class CreateReservation {
         throw new DomainError('SEAT_UNAVAILABLE', `Assento ${unavailable} indisponível`);
       await reservations.insert(reservation);
       await outbox.add(reservationCreated(ids.next(), reservation));
-      return toReservationView(reservation);
+      return reservation;
     });
   }
 }

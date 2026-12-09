@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { CreateReservation, GetReservation, type ReservationView } from '@seat/core';
+import { activeTraceparent } from '@seat/infra';
 import { parse } from '../http/validation';
 import { idempotencyKeySchema, reservationCreateSchema } from './reservation-schemas';
 
@@ -51,7 +52,13 @@ export class ReservationsController {
     const { seatIds } = parse(reservationCreateSchema, body);
     return toBody(
       await this.createReservation.execute(
-        { eventId, seatIds, traceparent: validTraceparent(traceparent) },
+        // The span of this request, which already continues the caller's trace; with no
+        // telemetry, what the caller sent.
+        {
+          eventId,
+          seatIds,
+          traceparent: activeTraceparent() ?? validTraceparent(traceparent),
+        },
         idempotencyKey,
       ),
     );

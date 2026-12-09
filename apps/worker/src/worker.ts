@@ -10,10 +10,12 @@ import {
   createMongoClient,
   isMongoReachable,
   type Log,
+  observeOutbox,
   PAYMENT_QUEUE,
   paymentTopology,
   RabbitMessagePublisher,
   RabbitMq,
+  reservationTelemetry,
   SimulatedPaymentGateway,
   type WorkerConfig,
 } from '@seat/infra';
@@ -48,16 +50,31 @@ function buildRelayLoop(
 
 function buildExpirationLoop(
   config: WorkerConfig,
-  adapters: ReturnType<typeof createMongoAdapters>,
+  deps: ConstructorParameters<typeof ExpireHolds>[0],
   log: Log,
 ): PollingLoop {
-  const expireHolds = new ExpireHolds(adapters);
+  const expireHolds = new ExpireHolds(deps);
   const step = async () => {
     const { found, expired } = await expireHolds.step();
     if (expired > 0) log('info', 'holds expired', { count: expired });
     return found === EXPIRATION_BATCH && expired > 0;
   };
   return new PollingLoop('hold expiration', step, config.expiration.intervalMs, log);
+}
+
+function buildConsumer(
+  config: WorkerConfig,
+  deps: Omit<ConstructorParameters<typeof ProcessPayment>[0], 'onGatewayError'>,
+  rabbit: RabbitMq,
+  log: Log,
+): PaymentConsumer {
+  const processPayment = new ProcessPayment({
+    ...deps,
+    onGatewayError: (error) => {
+      log('error', 'payment gateway failed', { error: String(error) });
+    },
+  });
+  return new PaymentConsumer(processPayment, rabbit, config.payment.retryDelaysMs, log);
 }
 
 /** Wires the relay, the expiration sweep and the payment consumer onto one MongoDB and one RabbitMQ connection. */
@@ -74,22 +91,24 @@ export async function startWorker(
     log,
   );
 
-  const processPayment = new ProcessPayment({
-    ...adapters,
-    gateway: gateway ?? new SimulatedPaymentGateway(config.payment),
-    onGatewayError: (error) => {
-      log('error', 'payment gateway failed', { error: String(error) });
-    },
-  });
-  const consumer = new PaymentConsumer(processPayment, rabbit, config.payment.retryDelaysMs, log);
+  const observer = reservationTelemetry(log);
+  const consumer = buildConsumer(
+    config,
+    { ...adapters, observer, gateway: gateway ?? new SimulatedPaymentGateway(config.payment) },
+    rabbit,
+    log,
+  );
   const relayLoop = buildRelayLoop(config, adapters, rabbit, log);
-  const expirationLoop = buildExpirationLoop(config, adapters, log);
+  const expirationLoop = buildExpirationLoop(config, { ...adapters, observer }, log);
 
   const ready = async () => rabbit.isReady() && (await isMongoReachable(mongo));
   // First, so a probe gets an answer (not ready) while the broker is still unreachable.
   const health = await startHealthServer(config.port, ready);
+  // Before the broker: a backlog that piles up because it is away is the one worth seeing.
+  const stopObserving = observeOutbox(adapters.outbox, adapters.clock);
   const stop = async () => {
     health.close();
+    stopObserving();
     await Promise.allSettled([relayLoop.stop(), expirationLoop.stop()]);
     // Whatever the broker does, MongoDB is closed once the work in flight is done.
     await rabbit.stop().finally(() => mongo.close());

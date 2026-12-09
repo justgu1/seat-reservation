@@ -1,5 +1,11 @@
 import { type PaymentGateway, ProcessPayment, TransientPaymentError } from '@seat/core';
-import { createMongoAdapters, createMongoClient, type Delivery, PAYMENT_DLQ } from '@seat/infra';
+import {
+  reservationTelemetry,
+  createMongoAdapters,
+  createMongoClient,
+  type Delivery,
+  PAYMENT_DLQ,
+} from '@seat/infra';
 import { mongoUri } from '../../api/test/support/mongo';
 import { PaymentConsumer } from '../src/payment-consumer';
 import { startStack, type Stack } from './support/stack';
@@ -47,7 +53,11 @@ describe('delivery of the last retry when the DLQ publish fails', () => {
       },
     };
     const consumer = new PaymentConsumer(
-      new ProcessPayment({ ...createMongoAdapters(mongo), gateway }),
+      new ProcessPayment({
+        ...createMongoAdapters(mongo),
+        gateway,
+        observer: reservationTelemetry(() => undefined),
+      }),
       router,
       [1, 2, 3].map(() => 100),
       () => undefined,

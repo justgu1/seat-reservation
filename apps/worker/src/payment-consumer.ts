@@ -47,7 +47,8 @@ export class PaymentConsumer {
 
   private async process(message: PaymentMessage, delivery: Delivery): Promise<void> {
     const { reservationId } = message;
-    const result = await this.processPayment.execute(reservationId);
+    const attempt = attemptOf(delivery) + 1;
+    const result = await this.processPayment.execute(reservationId, attempt);
     if (result === 'RETRIES_EXHAUSTED') {
       await this.sendToDlqAfterRedelivery(message, delivery);
       return;
@@ -59,8 +60,7 @@ export class PaymentConsumer {
       });
     }
     if (result === 'TRANSIENT_FAILURE') await this.retryOrGiveUp(message, delivery);
-    else if (result !== 'APPROVAL_DISCARDED')
-      this.log('info', 'payment processed', { reservationId, result });
+    else if (result === 'IGNORED') this.log('info', 'payment ignored', { reservationId });
   }
 
   private async retryOrGiveUp({ reservationId }: PaymentMessage, delivery: Delivery) {
@@ -74,7 +74,7 @@ export class PaymentConsumer {
       return;
     }
     // Cancel first, as it is idempotent: a failure after it cannot pile copies up in the DLQ.
-    const result = await this.processPayment.giveUp(reservationId);
+    const result = await this.processPayment.giveUp(reservationId, next);
     // Already ended (confirmed, or expired): nothing failed, so nothing for the DLQ.
     if (result !== 'CANCELLED') return;
     await this.sendToDlq(delivery, 'retries-exhausted');

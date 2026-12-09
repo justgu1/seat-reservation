@@ -43,12 +43,25 @@ As demais variáveis `OTEL_*` do OpenTelemetry também valem (por exemplo `OTEL_
 
 ### Observabilidade
 
-A API envia métricas, logs e traces por OTLP só ao OpenTelemetry Collector, que os entrega ao Prometheus, ao Loki e ao Tempo; o Grafana já sobe com as três fontes de dados provisionadas ([ADR 0002](docs/adr/0002-observabilidade-em-componentes-separados.md)). Nada depende deles: sem o Collector a API responde normalmente.
+A API e o worker enviam métricas, logs e traces por OTLP só ao OpenTelemetry Collector, que os entrega ao Prometheus, ao Loki e ao Tempo; o Grafana já sobe com as três fontes de dados provisionadas ([ADR 0002](docs/adr/0002-observabilidade-em-componentes-separados.md)). Nada depende deles: sem o Collector a aplicação funciona normalmente.
 
 - **Grafana** em http://localhost:3000: leitura anônima, sem login. Para editar, entre como `admin` (senha `admin`, ou a de `GRAFANA_ADMIN_PASSWORD`).
-- **Métricas**: `http.server.request.duration` por método, rota e status (sem os health checks) e `api.errors` por `code` e rota. No Prometheus os nomes ficam `http_server_request_duration_seconds` e `api_errors_total`.
-- **Logs**: uma linha JSON por requisição, no stdout e no Loki, com `trace_id`, `span_id`, método, rota, status, código do erro, duração e réplica. Nunca corpos nem headers.
-- **Traces**: cada requisição HTTP, no Tempo. No Grafana, do log para o trace (campo `trace_id`) e do trace para os logs.
+- **Métricas das requisições**: `http.server.request.duration` por método, rota e status (sem os health checks) e `api.errors` por `code` e rota. No Prometheus os nomes ficam `http_server_request_duration_seconds` e `api_errors_total`.
+- **Métricas de negócio**, contadas só depois do commit e sem ids em labels:
+
+| Métrica | Labels | O que conta |
+|---|---|---|
+| `reservations.created`, `reservations.confirmed` | | Reservations criadas e confirmadas |
+| `reservations.cancelled` | `reason` | canceladas, por Cancellation reason |
+| `reservations.confirmation.duration` | | segundos da criação à confirmação |
+| `reservations.idempotent_replays` | | reenvios respondidos com a mesma Reservation |
+| `payment.attempts` | `result`: `approved`, `declined`, `transient_failure`, `error` | chamadas ao gateway, contadas quando ele responde |
+| `payment.approvals.discarded` | | aprovações de Reservations já canceladas |
+| `outbox.pending`, `outbox.oldest_pending.age` | | mensagens a publicar; iguais em todos os workers, agregar com `max` |
+
+- **Filas**: o Prometheus coleta o plugin do RabbitMQ (`rabbitmq_detailed_queue_messages`, `rabbitmq_detailed_queue_consumers`), fila a fila.
+- **Logs**: JSON no stdout e no Loki, com `trace_id`, `span_id` e serviço. Uma linha por requisição (método, rota, status, código do erro, duração e réplica) e uma por mudança de estado da Reservation (`reservationId`, `eventId`, estado, Cancellation reason, tentativas de pagamento e tempo desde o `createdAt`). Uma Hold expiration não traz tentativas: a varredura não as conhece. Nunca corpos nem headers.
+- **Traces**: um só por Reservation, da requisição ao resultado, passando pelo outbox, pela fila e pelos retries ([ADR 0012](docs/adr/0012-um-trace-por-reservation-atraves-da-fila.md)). `outbox wait` e `queue wait` mostram as esperas (a segunda inclui o atraso do retry). Cada Hold expiration abre o próprio trace, `hold expiration`, com um link para o da requisição. No Grafana, do log para o trace (campo `trace_id`) e do trace para os logs.
 
 #### Mudar `PAYMENT_RETRY_DELAYS_MS`
 

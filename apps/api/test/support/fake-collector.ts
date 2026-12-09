@@ -11,10 +11,15 @@ export interface Span {
   name: string;
   traceId: string;
   spanId: string;
+  /** Empty on a root span. */
+  parentSpanId: string;
+  links: { traceId: string; spanId: string }[];
   attributes: Attributes;
 }
 export interface Point {
   attributes: Attributes;
+  /** The sum or gauge value, or the number of measurements of a histogram. */
+  value: number;
 }
 export interface LogRecord {
   traceId: string;
@@ -79,6 +84,11 @@ export class FakeCollector {
         name: span.name as string,
         traceId: span.traceId as string,
         spanId: span.spanId as string,
+        parentSpanId: (span.parentSpanId as string | undefined) ?? '',
+        links: items(span.links).map((link) => ({
+          traceId: link.traceId as string,
+          spanId: link.spanId as string,
+        })),
         attributes: plain(span.attributes as KeyValue[]),
       }));
   }
@@ -95,7 +105,18 @@ export class FakeCollector {
           items((candidate[kind] as Json | undefined)?.dataPoints),
         ),
       )
-      .map((point) => ({ attributes: plain(point.attributes as KeyValue[]) }));
+      .map((point) => ({
+        attributes: plain(point.attributes as KeyValue[]),
+        value: Number(point.asInt ?? point.asDouble ?? point.count),
+      }));
+  }
+
+  /** The latest value of the metric for exactly these labels (exports are cumulative). */
+  value(metric: string, attributes: Attributes = {}): number | undefined {
+    const key = (labels: Attributes) => JSON.stringify(Object.entries(labels).sort());
+    return this.points(metric)
+      .filter((point) => key(point.attributes) === key(attributes))
+      .at(-1)?.value;
   }
 
   metricNames(): string[] {

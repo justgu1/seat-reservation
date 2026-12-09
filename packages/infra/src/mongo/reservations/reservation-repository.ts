@@ -42,8 +42,8 @@ export class MongoReservationRepository implements ReservationRepository {
     return doc ? toReservation(doc) : null;
   }
 
-  resolve(id: string, resolution: Resolution, at: Date): Promise<boolean> {
-    return this.reservations.updateOne(
+  async resolve(id: string, resolution: Resolution, at: Date): Promise<Reservation | null> {
+    const doc = await this.reservations.findOneAndUpdate(
       { _id: toUuid(id), status: 'PENDING' },
       {
         $set: {
@@ -53,7 +53,9 @@ export class MongoReservationRepository implements ReservationRepository {
         },
       },
     );
+    return doc && toReservation(doc);
   }
+
   async findExpiredPending(now: Date, limit: number): Promise<string[]> {
     const expired = await this.reservations
       .find({ status: 'PENDING', expiresAt: { $lte: now } })

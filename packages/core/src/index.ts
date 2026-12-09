@@ -31,6 +31,8 @@ export type {
   ReservationRequest,
   ReservationStatus,
 } from './reservations/domain/reservation';
+export type { ReservationObserver } from './reservations/ports/reservation-observer';
+export type { AttemptResult, PaymentObserver } from './payments/ports/payment-observer';
 export type { OutboxRepository } from './reservations/ports/outbox-repository';
 export type { ReservationRepository } from './reservations/ports/reservation-repository';
 export type { Clock } from './shared/clock';
