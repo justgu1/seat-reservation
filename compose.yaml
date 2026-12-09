@@ -4,6 +4,7 @@ x-app: &app
   image: seat-reservation:local
   environment:
     MONGODB_URI: mongodb://mongo:27017/seat_reservation?replicaSet=rs0
+    SEED_ENABLED: ${SEED_ENABLED:-true}
 
 services:
   mongo:
@@ -28,12 +29,16 @@ services:
     mem_limit: 1g
     restart: unless-stopped
 
-  # Runs once and exits; api only starts if it succeeds (ADR 0011).
+  # Migrations, then the demonstration event. Runs once and exits; api only starts if it succeeds (ADR 0011).
   migrate:
     <<: *app
     build: .
     command:
-      ['node_modules/.bin/migrate-mongo', 'up', '-f', 'packages/infra/migrate-mongo-config.js']
+      - sh
+      - -c
+      - >-
+        node_modules/.bin/migrate-mongo up -f packages/infra/migrate-mongo-config.js
+        && node packages/infra/dist/seed.js
     depends_on:
       mongo:
         condition: service_healthy

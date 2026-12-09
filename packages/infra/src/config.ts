@@ -31,3 +31,15 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
   const { MONGODB_URI, PORT } = parseEnv(apiEnv, env);
   return { mongodbUri: MONGODB_URI, port: PORT };
 }
+
+const seedEnv = mongoEnv.extend({ SEED_ENABLED: z.stringbool().default(true) });
+
+export interface SeedConfig {
+  mongodbUri: string;
+  enabled: boolean;
+}
+
+export function loadSeedConfig(env: NodeJS.ProcessEnv): SeedConfig {
+  const { MONGODB_URI, SEED_ENABLED } = parseEnv(seedEnv, env);
+  return { mongodbUri: MONGODB_URI, enabled: SEED_ENABLED };
+}
