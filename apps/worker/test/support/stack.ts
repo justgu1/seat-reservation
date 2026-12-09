@@ -3,14 +3,14 @@ import { join } from 'node:path';
 import { RabbitMQContainer, type StartedRabbitMQContainer } from '@testcontainers/rabbitmq';
 import type { StartedMongoDBContainer } from '@testcontainers/mongodb';
 import type { PaymentGateway } from '@seat/core';
-import type { WorkerConfig } from '@seat/infra';
+import { createMongoClient, type Log, type WorkerConfig } from '@seat/infra';
 import request from 'supertest';
 import { createApiApp } from '../../../api/src/app';
 import { migrate, mongoUri, startMongo } from '../../../api/test/support/mongo';
 import { startWorker, type Worker } from '../../src/worker';
 import { startToggleProxy } from './toggle-proxy';
 
-type Settings = Partial<Pick<WorkerConfig, 'payment' | 'relay'>>;
+type Settings = Partial<Pick<WorkerConfig, 'payment' | 'relay' | 'expiration'>>;
 
 /** The exact RabbitMQ image, digest included, that compose.yaml runs. */
 function composeRabbitImage(): string {
@@ -30,6 +30,7 @@ const FAST: Required<Settings> = {
     prefetch: 10,
   },
   relay: { intervalMs: 50, leaseMs: 2000 },
+  expiration: { intervalMs: 50 },
 };
 
 export interface Stack {
@@ -39,19 +40,21 @@ export interface Stack {
   broker: Awaited<ReturnType<typeof startToggleProxy>>;
   http: () => ReturnType<typeof request>;
   /** A worker over this stack, with fast timings unless told otherwise. */
-  startWorker: (settings?: Settings, gateway?: PaymentGateway) => Promise<Worker>;
+  startWorker: (settings?: Settings, gateway?: PaymentGateway, log?: Log) => Promise<Worker>;
+  /** Why a reservation is CANCELLED, read from MongoDB: the API does not expose it. */
+  cancellationReasonOf: (reservationId: string) => Promise<string | null>;
   stop: () => Promise<void>;
 }
 
 /** The API, MongoDB and RabbitMQ for real; workers are started by each test. */
-export async function startStack(): Promise<Stack> {
+export async function startStack(holdTtlSeconds = 120): Promise<Stack> {
   const [mongo, rabbit] = await Promise.all([
     startMongo(),
     new RabbitMQContainer(composeRabbitImage()).start(),
   ]);
   migrate(mongoUri(mongo));
   const broker = await startToggleProxy(rabbit.getHost(), rabbit.getMappedPort(5672));
-  const app = await createApiApp({ mongodbUri: mongoUri(mongo), port: 0, holdTtlSeconds: 120 });
+  const app = await createApiApp({ mongodbUri: mongoUri(mongo), port: 0, holdTtlSeconds });
   await app.init();
   const server = app.getHttpServer() as Parameters<typeof request>[0];
   const workers: Worker[] = [];
@@ -61,7 +64,7 @@ export async function startStack(): Promise<Stack> {
     rabbit,
     broker,
     http: () => request(server),
-    startWorker: async (settings = {}, gateway) => {
+    startWorker: async (settings = {}, gateway, log = () => undefined) => {
       const worker = await startWorker(
         {
           mongodbUri: mongoUri(mongo),
@@ -70,11 +73,23 @@ export async function startStack(): Promise<Stack> {
           ...FAST,
           ...settings,
         },
-        () => undefined,
+        log,
         gateway,
       );
       workers.push(worker);
       return worker;
+    },
+    cancellationReasonOf: async (reservationId) => {
+      const client = createMongoClient(mongoUri(mongo));
+      try {
+        const all = await client.db().collection('reservations').find().toArray();
+        const found = all.find(
+          (r) => (r._id as { toHexString(): string }).toHexString() === reservationId,
+        );
+        return (found?.cancellationReason as string | null | undefined) ?? null;
+      } finally {
+        await client.close();
+      }
     },
     stop: async () => {
       await Promise.all(workers.map((worker) => worker.stop()));

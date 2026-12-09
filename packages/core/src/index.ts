@@ -54,3 +54,8 @@ export {
 } from './reservations/application/relay-outbox';
 export type { MessagePublisher } from './reservations/ports/message-publisher';
 export type { Resolution } from './reservations/domain/resolution';
+export {
+  ExpireHolds,
+  EXPIRATION_BATCH,
+  type ExpirationStep,
+} from './reservations/application/expire-holds';

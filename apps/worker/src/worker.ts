@@ -1,4 +1,10 @@
-import { type PaymentGateway, ProcessPayment, RelayOutbox } from '@seat/core';
+import {
+  EXPIRATION_BATCH,
+  ExpireHolds,
+  type PaymentGateway,
+  ProcessPayment,
+  RelayOutbox,
+} from '@seat/core';
 import {
   createMongoAdapters,
   createMongoClient,
@@ -14,13 +20,13 @@ import {
 import type { AddressInfo } from 'node:net';
 import { startHealthServer } from './health-server';
 import { PaymentConsumer } from './payment-consumer';
-import { RelayLoop } from './relay-loop';
+import { PollingLoop } from './polling-loop';
 
 export interface Worker {
   /** The port of the health endpoints. */
   port: number;
   ready(): Promise<boolean>;
-  /** Stops the consumer and the relay, lets what is running finish, closes the connections. */
+  /** Stops the consumer, the relay and the expiration sweep, lets what is running finish, closes the connections. */
   stop(): Promise<void>;
 }
 
@@ -29,17 +35,32 @@ function buildRelayLoop(
   adapters: ReturnType<typeof createMongoAdapters>,
   rabbit: RabbitMq,
   log: Log,
-): RelayLoop {
+): PollingLoop {
   const relay = new RelayOutbox({
     outbox: adapters.outbox,
     publisher: new RabbitMessagePublisher(rabbit),
     clock: adapters.clock,
     leaseMs: config.relay.leaseMs,
   });
-  return new RelayLoop(relay, config.relay.intervalMs, log);
+  const step = async () => (await relay.step()) === 'PUBLISHED';
+  return new PollingLoop('outbox relay', step, config.relay.intervalMs, log);
 }
 
-/** Wires the relay and the payment consumer onto one MongoDB and one RabbitMQ connection. */
+function buildExpirationLoop(
+  config: WorkerConfig,
+  adapters: ReturnType<typeof createMongoAdapters>,
+  log: Log,
+): PollingLoop {
+  const expireHolds = new ExpireHolds(adapters);
+  const step = async () => {
+    const { found, expired } = await expireHolds.step();
+    if (expired > 0) log('info', 'holds expired', { count: expired });
+    return found === EXPIRATION_BATCH;
+  };
+  return new PollingLoop('hold expiration', step, config.expiration.intervalMs, log);
+}
+
+/** Wires the relay, the expiration sweep and the payment consumer onto one MongoDB and one RabbitMQ connection. */
 export async function startWorker(
   config: WorkerConfig,
   log: Log,
@@ -64,13 +85,14 @@ export async function startWorker(
     log,
   );
   const relayLoop = buildRelayLoop(config, adapters, rabbit, log);
+  const expirationLoop = buildExpirationLoop(config, adapters, log);
 
   const ready = async () => rabbit.isReady() && (await isMongoReachable(mongo));
   // First, so a probe gets an answer (not ready) while the broker is still unreachable.
   const health = await startHealthServer(config.port, ready);
   const stop = async () => {
     health.close();
-    await relayLoop.stop();
+    await Promise.all([relayLoop.stop(), expirationLoop.stop()]);
     await rabbit.stop();
     await mongo.close();
   };
@@ -79,6 +101,7 @@ export async function startWorker(
     await rabbit.consume(PAYMENT_QUEUE, config.payment.prefetch, consumer.handle);
     await rabbit.start();
     relayLoop.start();
+    expirationLoop.start();
   } catch (error) {
     await stop();
     throw error;

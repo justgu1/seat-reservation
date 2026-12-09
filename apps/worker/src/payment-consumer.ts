@@ -48,6 +48,12 @@ export class PaymentConsumer {
   private async process(message: PaymentMessage, delivery: Delivery): Promise<void> {
     const { reservationId } = message;
     const result = await this.processPayment.execute(reservationId);
+    if (result === 'APPROVAL_DISCARDED') {
+      this.log('warn', 'approval discarded', {
+        reservationId,
+        reason: 'reservation already ended',
+      });
+    }
     this.log('info', 'payment processed', { reservationId, result });
     if (result === 'TRANSIENT_FAILURE') await this.retryOrGiveUp(message, delivery);
   }

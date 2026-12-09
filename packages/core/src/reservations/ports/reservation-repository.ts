@@ -11,4 +11,6 @@ export interface ReservationRepository {
    * ended. Inside `UnitOfWork.run`.
    */
   resolve(id: string, resolution: Resolution, at: Date): Promise<boolean>;
+  /** Ids of PENDING reservations whose hold ended by `now`, the oldest first, at most `limit`. */
+  findExpiredPending(now: Date, limit: number): Promise<string[]>;
 }

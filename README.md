@@ -32,7 +32,8 @@ Por variável de ambiente, validada na subida: um processo com configuração in
 | `PAYMENT_DECLINE_RATE` | `0.2` | taxa de recusa |
 | `PAYMENT_TRANSIENT_ERROR_RATE` | `0` | taxa de falha temporária, que aciona o retry |
 | `PAYMENT_RETRY_DELAYS_MS` | `1000,5000,15000` | espera antes de cada retry; uma fila `payment.retry.<n>` por valor (mudar exige recriar essas filas) |
-| `HOLD_TTL_SECONDS` | `120` | prazo máximo de uma reserva PENDING |
+| `HOLD_TTL_SECONDS` | `120` | prazo máximo de uma reserva PENDING, contado do `createdAt`; vencida, vira CANCELLED (`HOLD_EXPIRED`) |
+| `EXPIRATION_INTERVAL_MS` | `5000` | intervalo da varredura de expiração, em cada worker |
 | `IDEMPOTENCY_TTL_SECONDS` | `86400` | validade da Idempotency Key |
 | `SEED_ENABLED` | `true` | cria um Event de demonstração |
 

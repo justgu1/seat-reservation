@@ -39,6 +39,8 @@ jobs:
         run: docker run --rm --network host -v "$PWD/k6:/scripts:ro" grafana/k6:2.4.0 run /scripts/double-booking.js
       - name: k6 idempotency (reenvio com a mesma chave)
         run: docker run --rm --network host -v "$PWD/k6:/scripts:ro" grafana/k6:2.4.0 run /scripts/idempotency.js
+      - name: Chaos (queda e retorno de um worker)
+        run: bash scripts/chaos.sh
       - name: Guarda os logs
         if: failure()
         run: docker compose logs --no-color > compose.log

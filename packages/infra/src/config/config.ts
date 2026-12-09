@@ -73,6 +73,7 @@ const workerEnv = mongoEnv
     PAYMENT_PREFETCH: z.coerce.number().int().min(1).max(1000).default(10),
     RELAY_INTERVAL_MS: z.coerce.number().int().min(10).max(60_000).default(500),
     RELAY_LEASE_MS: z.coerce.number().int().min(1000).max(600_000).default(10_000),
+    EXPIRATION_INTERVAL_MS: z.coerce.number().int().min(10).max(600_000).default(5000),
   })
   .refine((env) => env.PAYMENT_MIN_LATENCY_MS <= env.PAYMENT_MAX_LATENCY_MS, {
     path: ['PAYMENT_MIN_LATENCY_MS'],
@@ -95,6 +96,8 @@ export interface WorkerConfig {
     prefetch: number;
   };
   relay: { intervalMs: number; leaseMs: number };
+  /** The Hold expiration sweep. */
+  expiration: { intervalMs: number };
 }
 
 export function loadWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
@@ -112,5 +115,6 @@ export function loadWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
       prefetch: parsed.PAYMENT_PREFETCH,
     },
     relay: { intervalMs: parsed.RELAY_INTERVAL_MS, leaseMs: parsed.RELAY_LEASE_MS },
+    expiration: { intervalMs: parsed.EXPIRATION_INTERVAL_MS },
   };
 }
