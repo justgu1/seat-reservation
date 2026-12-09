@@ -54,8 +54,9 @@ export class PaymentConsumer {
         reason: 'reservation already cancelled',
       });
     }
-    this.log('info', 'payment processed', { reservationId, result });
-    if (result === 'TRANSIENT_FAILURE') await this.retryOrGiveUp(message, delivery);
+    if (result !== 'TRANSIENT_FAILURE')
+      this.log('info', 'payment processed', { reservationId, result });
+    else await this.retryOrGiveUp(message, delivery);
   }
 
   private async retryOrGiveUp({ reservationId }: PaymentMessage, delivery: Delivery) {
@@ -69,8 +70,10 @@ export class PaymentConsumer {
     }
     // Cancel first, as it is idempotent: a failure after it cannot pile copies up in the DLQ.
     const result = await this.processPayment.giveUp(reservationId);
+    // Already ended (confirmed, or expired): nothing failed, so nothing for the DLQ.
+    if (result !== 'CANCELLED') return;
     await this.router.publish(PAYMENT_DLQ, delivery.body, this.options(delivery));
-    this.log('error', 'payment retries exhausted', { reservationId, result });
+    this.log('error', 'payment retries exhausted', { reservationId });
   }
 
   /** Keeps the trace context and the attempt; the broker's own `x-death` would only pile up. */

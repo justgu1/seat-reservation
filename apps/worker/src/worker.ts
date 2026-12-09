@@ -55,7 +55,7 @@ function buildExpirationLoop(
   const step = async () => {
     const { found, expired } = await expireHolds.step();
     if (expired > 0) log('info', 'holds expired', { count: expired });
-    return found === EXPIRATION_BATCH;
+    return found === EXPIRATION_BATCH && expired > 0;
   };
   return new PollingLoop('hold expiration', step, config.expiration.intervalMs, log);
 }
@@ -92,7 +92,7 @@ export async function startWorker(
   const health = await startHealthServer(config.port, ready);
   const stop = async () => {
     health.close();
-    await Promise.all([relayLoop.stop(), expirationLoop.stop()]);
+    await Promise.allSettled([relayLoop.stop(), expirationLoop.stop()]);
     await rabbit.stop();
     await mongo.close();
   };

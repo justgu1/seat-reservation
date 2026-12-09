@@ -4,7 +4,10 @@ import { type SettleDeps, settleReservation } from './settle-reservation';
 /** How many reservations one sweep looks at: the rest waits for the next one. */
 export const EXPIRATION_BATCH = 100;
 
-/** What one sweep found: `found === EXPIRATION_BATCH` means there may be more waiting. */
+/**
+ * What one sweep found and expired: a full batch of which this worker expired some means there
+ * may be more waiting; if others won them all, there is nothing to hurry for.
+ */
 export interface ExpirationStep {
   found: number;
   expired: number;
@@ -22,9 +25,16 @@ export class ExpireHolds {
     const { reservations, clock } = this.deps;
     const ids = await reservations.findExpiredPending(clock.now(), EXPIRATION_BATCH);
     let expired = 0;
+    let failure: Error | null = null;
     for (const id of ids) {
-      if ((await settleReservation(this.deps, id, HOLD_EXPIRED)) === 'CANCELLED') expired++;
+      // One failure must not hold back the rest of the batch; it is raised once all were tried.
+      try {
+        if ((await settleReservation(this.deps, id, HOLD_EXPIRED)) === 'CANCELLED') expired++;
+      } catch (error) {
+        failure ??= error instanceof Error ? error : new Error(String(error));
+      }
     }
+    if (failure !== null) throw failure;
     return { found: ids.length, expired };
   }
 }
