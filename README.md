@@ -65,7 +65,7 @@ A API e o worker enviam métricas, logs e traces por OTLP só ao OpenTelemetry C
 
 #### Visão geral e alertas
 
-O Grafana abre no dashboard **Visão geral** ([ADR 0013](docs/adr/0013-tres-dashboards-no-grafana.md)), em [`infra/grafana/dashboards`](infra/grafana/dashboards): totais do período, a jornada API → Outbox → Fila → Worker → Resultado da esquerda para a direita, as rotas e os logs e traces. Para ver numa TV, http://localhost:3000/d/seat-overview?kiosk cabe em 1920×1080 sem rolar a página (os logs, os traces e a lista de alertas rolam dentro do próprio painel). A variável **Percentil por rota** escolhe p50, p95 ou p99 no gráfico por rota. As edições vão no arquivo: a interface não salva.
+O Grafana abre no dashboard **Visão geral** ([ADR 0013](docs/adr/0013-tres-dashboards-no-grafana.md)), em [`infra/grafana/dashboards`](infra/grafana/dashboards): totais do período, a jornada API → Outbox → Fila → Worker → Resultado da esquerda para a direita, as rotas e os logs e traces. Para ver numa TV, http://localhost:3000/d/seat-overview?kiosk cabe em 1920×1080 sem rolar a página (os logs, os traces e a lista de alertas rolam dentro do próprio painel). A variável **Percentil por rota** escolhe p50, p95 ou p99 no gráfico por rota. As edições vão no arquivo: a interface não salva. Os totais do período são estimativas do Prometheus (`increase` extrapola até a borda da janela) e podem passar alguns por cento do que está no banco, sobretudo logo depois de a stack subir.
 
 Os alertas ficam em [`infra/grafana/provisioning/alerting`](infra/grafana/provisioning/alerting) e aparecem só no Grafana, sem notificação externa. A lista da Visão geral mostra os que estão pendentes ou disparados; todos estão em **Alerting → Alert rules**.
 

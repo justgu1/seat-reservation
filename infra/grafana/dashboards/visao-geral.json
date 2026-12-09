@@ -145,6 +145,17 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "expr": "(sum(rate(http_server_request_duration_seconds_count{service_name=\"api\", http_route!=\"\", http_response_status_code=~\"5..\"}[$__range])) or vector(0)) / (sum(rate(http_server_request_duration_seconds_count{service_name=\"api\", http_route!=\"\"}[$__range])) > 0) or vector(0)",
+          "legendFormat": "período",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
           "expr": "(sum(rate(http_server_request_duration_seconds_count{service_name=\"api\", http_route!=\"\", http_response_status_code=~\"5..\"}[1m])) or vector(0)) / (sum(rate(http_server_request_duration_seconds_count{service_name=\"api\", http_route!=\"\"}[1m])) > 0) or vector(0)",
           "legendFormat": "agora",
           "instant": true,
@@ -185,10 +196,10 @@
         "graphMode": "none",
         "justifyMode": "center",
         "orientation": "vertical",
-        "textMode": "value",
+        "textMode": "value_and_name",
         "text": {
           "titleSize": 12,
-          "valueSize": 24
+          "valueSize": 20
         }
       }
     },
@@ -618,7 +629,7 @@
     {
       "id": 9,
       "type": "stat",
-      "title": "1 · API → reservas/s",
+      "title": "1 · API → POST/s",
       "gridPos": {
         "x": 0,
         "y": 3,
@@ -636,7 +647,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_server_request_duration_seconds_count{http_request_method=\"POST\", http_route=\"/events/:eventId/reservations\"}[1m])) or vector(0)",
+          "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"api\", http_route!=\"\", http_request_method=\"POST\", http_route=\"/events/:eventId/reservations\"}[1m])) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false
