@@ -5,10 +5,25 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/instrumentation-express": "0.73.0",
+    "@opentelemetry/instrumentation-http": "0.301.2",
+    "@opentelemetry/instrumentation-pino": "0.71.0",
+    "@opentelemetry/sdk-node": "0.301.2",
     "@seat/core": "0.0.0",
     "amqplib": "2.4.3",
     "migrate-mongo": "14.0.7",
     "mongodb": "7.9.1",
     "zod": "4.6.7"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./telemetry": {
+      "types": "./dist/telemetry/start.d.ts",
+      "default": "./dist/telemetry/start.js"
+    }
   }
 }

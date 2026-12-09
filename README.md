@@ -36,8 +36,19 @@ Por variável de ambiente, validada na subida: um processo com configuração in
 | `EXPIRATION_INTERVAL_MS` | `5000` | intervalo da varredura de expiração, em cada worker |
 | `IDEMPOTENCY_TTL_SECONDS` | `86400` | validade da Idempotency Key |
 | `SEED_ENABLED` | `true` | cria um Event de demonstração |
+| `OTEL_TRACES_SAMPLER_ARG` | `1` | fração dos traces mantida (1 = todos; `0.1` = 10%); a decisão vale para a requisição inteira |
+| `OTEL_TRACES_SAMPLER` | `parentbased_traceidratio` | amostrador, dos nomes padrão do OpenTelemetry |
 
-Quem sobe a stack pode alterá-las: `PAYMENT_DECLINE_RATE=0.5 docker compose up -d ...`.
+As demais variáveis `OTEL_*` do OpenTelemetry também valem (por exemplo `OTEL_METRIC_EXPORT_INTERVAL`, em ms, padrão 15000, e `OTEL_SDK_DISABLED=true`, que desliga a telemetria). Quem sobe a stack pode alterá-las: `PAYMENT_DECLINE_RATE=0.5 docker compose up -d ...`.
+
+### Observabilidade
+
+A API envia métricas, logs e traces por OTLP só ao OpenTelemetry Collector, que os entrega ao Prometheus, ao Loki e ao Tempo; o Grafana já sobe com as três fontes de dados provisionadas ([ADR 0002](docs/adr/0002-observabilidade-em-componentes-separados.md)). Nada depende deles: sem o Collector a API responde normalmente.
+
+- **Grafana** em http://localhost:3000: leitura anônima, sem login. Para editar, entre como `admin` (senha `admin`, ou a de `GRAFANA_ADMIN_PASSWORD`).
+- **Métricas**: `http.server.request.duration` por método, rota e status (sem os health checks) e `api.errors` por `code` e rota. No Prometheus os nomes ficam `http_server_request_duration_seconds` e `api_errors_total`.
+- **Logs**: uma linha JSON por requisição, no stdout e no Loki, com `trace_id`, `span_id`, método, rota, status, código do erro, duração e réplica. Nunca corpos nem headers.
+- **Traces**: cada requisição HTTP, no Tempo. No Grafana, do log para o trace (campo `trace_id`) e do trace para os logs.
 
 #### Mudar `PAYMENT_RETRY_DELAYS_MS`
 

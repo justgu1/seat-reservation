@@ -1,3 +1,5 @@
+// First: the instrumentations patch `http`, `express` and `pino` as they load.
+import { telemetry } from './telemetry';
 import type { Server } from 'node:http';
 import { loadApiConfig } from '@seat/infra';
 import { createApiApp } from './app';
@@ -10,7 +12,7 @@ async function main(): Promise<void> {
   server.keepAliveTimeout = 65_000;
 
   // `close` marks the API as not ready, stops listening, waits for the requests in flight and
-  // closes MongoDB. Exits with 0 (Nest's own hooks would re-raise the signal).
+  // closes MongoDB, then flushes the telemetry. Exits with 0 (Nest's own hooks would re-raise the signal).
   // A connection that finishes its request meanwhile goes idle and would keep `close` waiting
   // until `keepAliveTimeout`: idle ones are closed as they appear.
   const shutdown = () => {
@@ -23,6 +25,8 @@ async function main(): Promise<void> {
         process.stderr.write(`shutdown failed: ${String(error)}\n`);
         process.exitCode = 1;
       })
+      .then(() => telemetry.shutdown())
+      .catch(() => undefined)
       .finally(() => {
         clearInterval(sweep);
         process.exit();

@@ -5,10 +5,16 @@ import {
   HttpException,
   Logger,
 } from '@nestjs/common';
+import { metrics } from '@opentelemetry/api';
 import { DomainError } from '@seat/core';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { PreconditionRequiredError } from './if-match';
+import { ERROR_CODE, routeOf } from './route';
 import { ValidationError } from './validation';
+
+const apiErrors = metrics
+  .getMeter('seat-reservation-api')
+  .createCounter('api.errors', { description: 'Error responses, by error code and route.' });
 
 const STATUS_OF_CODE: Record<string, number> = {
   VALIDATION_ERROR: 400,
@@ -23,6 +29,12 @@ const STATUS_OF_CODE: Record<string, number> = {
 interface Failure {
   status: number;
   body: unknown;
+  /** The `code` of the error body, when it is one of the contract's. */
+  code?: string;
+}
+
+function failure(status: number, code: string, message: string): Failure {
+  return { status, body: { code, message }, code };
 }
 
 /** Errors of the HTTP stack itself (malformed JSON, unknown route) that carry a status. */
@@ -38,15 +50,12 @@ function translate(error: unknown): Failure | undefined {
     error instanceof ValidationError ||
     error instanceof PreconditionRequiredError
   ) {
-    return {
-      status: STATUS_OF_CODE[error.code] ?? 500,
-      body: { code: error.code, message: error.message },
-    };
+    return failure(STATUS_OF_CODE[error.code] ?? 500, error.code, error.message);
   }
   const status = statusOf(error);
-  if (status === 404) return { status, body: { code: 'NOT_FOUND', message: 'Rota inexistente' } };
+  if (status === 404) return failure(404, 'NOT_FOUND', 'Rota inexistente');
   if (status === 400 || status === 413 || status === 415) {
-    return { status: 400, body: { code: 'VALIDATION_ERROR', message: 'Corpo inválido' } };
+    return failure(400, 'VALIDATION_ERROR', 'Corpo inválido');
   }
   // Responses that are not errors of the contract's own shape, such as the health check's 503.
   if (error instanceof HttpException) return { status, body: error.getResponse() } as Failure;
@@ -60,11 +69,17 @@ export class ErrorFilter implements ExceptionFilter {
 
   catch(error: unknown, host: ArgumentsHost): void {
     const failure = translate(error) ?? this.unexpected(error);
-    host.switchToHttp().getResponse<Response>().status(failure.status).json(failure.body);
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
+    if (failure.code) {
+      response.locals[ERROR_CODE] = failure.code;
+      apiErrors.add(1, { code: failure.code, 'http.route': routeOf(http.getRequest<Request>()) });
+    }
+    response.status(failure.status).json(failure.body);
   }
 
   private unexpected(error: unknown): Failure {
     this.logger.error(error instanceof Error ? (error.stack ?? error.message) : String(error));
-    return { status: 500, body: { code: 'INTERNAL_ERROR', message: 'Erro interno' } };
+    return failure(500, 'INTERNAL_ERROR', 'Erro interno');
   }
 }

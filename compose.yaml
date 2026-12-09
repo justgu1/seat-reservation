@@ -19,6 +19,11 @@ x-app: &app
     PAYMENT_TRANSIENT_ERROR_RATE: ${PAYMENT_TRANSIENT_ERROR_RATE:-0}
     PAYMENT_RETRY_DELAYS_MS: ${PAYMENT_RETRY_DELAYS_MS:-1000,5000,15000}
     EXPIRATION_INTERVAL_MS: ${EXPIRATION_INTERVAL_MS:-5000}
+    # Telemetry goes only to the Collector, over OTLP, and nothing waits for it: without it the
+    # processes carry on. The sampler is the standard one (1 keeps every trace).
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_traceidratio}
+    OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1}
 
 services:
   mongo:
@@ -149,6 +154,83 @@ services:
     mem_limit: 16m
     restart: 'no'
 
+  # Observability (ADR 0002). Nothing above depends on it, and it needs nothing above; only
+  # Grafana (:3000) is published. Memory limits as in ADR 0014; GOMEMLIMIT a bit under them makes
+  # the Go runtime collect garbage before the kernel kills the container.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea
+    command: ['--config=/etc/otelcol/config.yaml']
+    volumes:
+      - ./infra/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    environment:
+      GOMEMLIMIT: 200MiB
+    mem_limit: 256m
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.13.5@sha256:aafa9d694e6a883c02db516d9f6e5b84e14195f49a2a6456a4cca815edda72b9
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+      - --web.enable-otlp-receiver
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    environment:
+      GOMEMLIMIT: 400MiB
+    mem_limit: 512m
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.7.10@sha256:b43c257ccfc925d4a50b8717cac61a3b51df8c48d01847936057e5c4075a24a7
+    command: ['-config.file=/etc/loki/loki.yaml']
+    volumes:
+      - ./infra/loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    environment:
+      GOMEMLIMIT: 400MiB
+    mem_limit: 512m
+    restart: unless-stopped
+
+  tempo:
+    image: grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044
+    command: ['-target=all', '-config.file=/etc/tempo/tempo.yaml']
+    volumes:
+      - ./infra/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    environment:
+      GOMEMLIMIT: 640MiB
+    mem_limit: 768m
+    restart: unless-stopped
+
+  # Anonymous visitors read; the administrator is for whoever wants to edit (see the README).
+  grafana:
+    image: grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
+    ports:
+      - '3000:3000'
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GOMEMLIMIT: 400MiB
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+    mem_limit: 512m
+    restart: unless-stopped
+
 volumes:
   mongo-data:
   rabbitmq-data:
+  prometheus-data:
+  loki-data:
+  tempo-data:
+  grafana-data:

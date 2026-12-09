@@ -1,0 +1,14 @@
+global:
+  scrape_interval: 15s
+
+# The application pushes its metrics over OTLP (`--web.enable-otlp-receiver`); no scrape for it.
+# Which resource attributes become labels: the service and the replica.
+otlp:
+  promote_resource_attributes:
+    - service.name
+    - service.instance.id
+
+storage:
+  tsdb:
+    # Several replicas send their batches independently.
+    out_of_order_time_window: 30m

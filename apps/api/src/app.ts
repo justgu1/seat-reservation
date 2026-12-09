@@ -23,6 +23,7 @@ import {
 } from '@seat/infra';
 import { MongoClient } from 'mongodb';
 import { JsonLogger } from './logging/json-logger';
+import { requestLog } from './logging/request-log';
 import { ErrorFilter } from './http/error.filter';
 import { EventsController } from './events/events.controller';
 import { ReservationsController } from './reservations/reservations.controller';
@@ -84,6 +85,8 @@ export class ApiModule implements OnApplicationShutdown {
   }
 }
 
-export function createApiApp(config: ApiConfig): Promise<INestApplication> {
-  return NestFactory.create(ApiModule.forRoot(config), { logger: new JsonLogger() });
+export async function createApiApp(config: ApiConfig): Promise<INestApplication> {
+  const app = await NestFactory.create(ApiModule.forRoot(config), { logger: new JsonLogger() });
+  app.use(requestLog);
+  return app;
 }
