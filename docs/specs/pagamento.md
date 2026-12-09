@@ -44,7 +44,7 @@ Um worker, em quantas réplicas for preciso, publica o que está no outbox, cons
 **Filas e consumo** ([ADR 0001](../adr/0001-rabbitmq-como-fila.md), [ADR 0008](../adr/0008-retry-dlq-e-hold-expiration.md))
 
 - Filas clássicas duráveis: `payment`, uma `payment.retry.<n>` por degrau (TTL fixo, dead-letter de volta) e `payment.dlq`, sem consumidor.
-- Consumo: lê a Reservation; se não está PENDING, ack. Chama o gateway. Numa transação, muda a Reservation só se ainda estiver PENDING e atualiza os Seats. Ack depois do commit.
+- Consumo: soma uma tentativa na Reservation, só se estiver PENDING; se não estiver, ack (antes, ver **Aprovação descartada**). Chama o gateway. Numa transação, muda a Reservation só se ainda estiver PENDING e atualiza os Seats. Ack depois do commit.
 - Retry e DLQ: publica com confirm e só então dá ack na original.
 - Sem lock nem lease antes do gateway.
 
@@ -56,6 +56,11 @@ Um worker, em quantas réplicas for preciso, publica o que está no outbox, cons
 | Tentativas esgotadas | CANCELLED (`RETRIES_EXHAUSTED`) e mensagem na DLQ |
 | Mensagem malformada | DLQ |
 
+**Aprovação descartada**
+
+- Uma aprovação que perde para o cancelamento é marcada na Reservation (`approvalDiscardedAt`), uma só vez; só então saem o log e a métrica.
+- Ao receber a mensagem de uma Reservation CANCELLED que teve tentativa e não foi recusada, o worker consulta o gateway, sem cobrar, e descarta a aprovação que encontrar. O mesmo ao esgotar as tentativas.
+
 **Hold expiration**
 
 - Varredura em todas as réplicas, sem líder, com a mesma transição condicional (`HOLD_EXPIRED`).
@@ -64,8 +69,9 @@ Um worker, em quantas réplicas for preciso, publica o que está no outbox, cons
 
 **Gateway simulado e portas**
 
+- O gateway cobra uma vez por `reservationId` (chave de idempotência): repetir devolve a mesma resposta final, e uma falha temporária não grava nada. O simulado guarda as cobranças na coleção `gateway_charges`, que faz o papel do banco do provedor.
 - Portas `PaymentGateway`, `MessagePublisher` e `Clock`; aleatoriedade é função injetada. O consumidor é adaptador de entrada, sem porta.
-- O caso de uso do pagamento devolve confirmada, cancelada, ignorada ou falha transitória; o consumidor escolhe retry ou DLQ. O domínio não conta tentativas.
+- O caso de uso do pagamento devolve confirmada, cancelada, ignorada ou falha transitória; o consumidor escolhe retry ou DLQ. O número de retries vem da mensagem; o contador da Reservation é só para o operador.
 
 **Padrões iniciais**, a validar nos testes e no k6:
 

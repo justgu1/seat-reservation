@@ -38,7 +38,7 @@ A aplicação envia métricas, logs e traces para o Collector; o Grafana sobe j�
 **Métricas**
 
 - RED só pelo histograma `http.server.request.duration` (método, rota, status), sem health checks. Erro é 5xx.
-- Negócio, contadas só depois do commit e sem `eventId` ou `reservationId` em label:
+- Negócio: o que muda no banco é contado só depois do commit; a chamada ao gateway, quando ele responde. Sem `eventId` ou `reservationId` em label:
 
 | Métrica | Labels |
 |---|---|
@@ -48,7 +48,7 @@ A aplicação envia métricas, logs e traces para o Collector; o Grafana sobe j�
 | `reservations.confirmation.duration` | |
 | `reservations.idempotent_replays` | |
 | `api.errors` | `code`, `http_route` |
-| `payment.attempts` | `result`: `approved`, `declined`, `transient_failure`, `error` |
+| `payment.attempts` | `result`: `approved`, `declined`, `transient_failure`, `error`; conta chamadas ao gateway, na resposta dele, sem esperar commit |
 | `payment.approvals.discarded` | |
 | `outbox.pending`, `outbox.oldest_pending.age` | iguais em todos os workers; agregar com `max` |
 
@@ -56,7 +56,7 @@ A aplicação envia métricas, logs e traces para o Collector; o Grafana sobe j�
 
 - JSON do pino no stdout e por OTLP até o Loki, com `trace_id`, `span_id`, `service` e, quando houver, `reservationId` e `eventId`.
 - Uma linha por requisição (menos health), com método, rota, status, código de erro, duração e réplica.
-- Uma linha por mudança de estado da Reservation, com Cancellation reason, tentativas e tempo desde o `createdAt`.
+- Uma linha por mudança de estado da Reservation, com Cancellation reason, tentativas e tempo desde o `createdAt`. As tentativas ficam num contador da Reservation, para a Hold expiration também as ter.
 - 4xx do contrato em `info`; 5xx em `error`. Corpos e headers nunca.
 
 **Traces** ([ADR 0012](../adr/0012-um-trace-por-reservation-atraves-da-fila.md))

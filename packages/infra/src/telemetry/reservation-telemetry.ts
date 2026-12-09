@@ -27,7 +27,7 @@ class ReservationTelemetry implements ReservationObserver, PaymentObserver {
 
   created(reservation: Reservation): void {
     this.createdCount.add(1);
-    this.line(reservation, 0);
+    this.line(reservation);
   }
 
   replayed(): void {
@@ -38,16 +38,20 @@ class ReservationTelemetry implements ReservationObserver, PaymentObserver {
     this.attempts.add(1, { result });
   }
 
-  approvalDiscarded(): void {
+  approvalDiscarded(reservationId: string): void {
     this.discarded.add(1);
+    this.log('warn', 'approval discarded', {
+      reservationId,
+      reason: 'reservation already cancelled',
+    });
   }
 
-  settled(reservation: Reservation, attempts: number | null): void {
+  settled(reservation: Reservation): void {
     if (reservation.cancellationReason === 'HOLD_EXPIRED') {
       this.expired(reservation);
       return;
     }
-    this.record(reservation, attempts);
+    this.record(reservation);
   }
 
   /**
@@ -59,28 +63,28 @@ class ReservationTelemetry implements ReservationObserver, PaymentObserver {
     const links: Link[] = original ? [{ context: original }] : [];
     const options = { root: true, links, startTime: reservation.updatedAt };
     trace.getTracer(SCOPE).startActiveSpan('hold expiration', options, (span) => {
-      this.record(reservation, null);
+      this.record(reservation);
       span.end();
     });
   }
 
-  private record(reservation: Reservation, attempts: number | null): void {
+  private record(reservation: Reservation): void {
     const { status, cancellationReason: reason } = reservation;
     if (status === 'CONFIRMED') {
       this.confirmedCount.add(1);
       this.confirmationDuration.record(ageMs(reservation) / 1000);
     } else if (reason) this.cancelledCount.add(1, { reason });
-    this.line(reservation, attempts);
+    this.line(reservation);
   }
 
-  private line(reservation: Reservation, attempts: number | null): void {
-    const { id, eventId, status, cancellationReason } = reservation;
+  private line(reservation: Reservation): void {
+    const { id, eventId, status, cancellationReason, paymentAttempts } = reservation;
     this.log('info', 'reservation state changed', {
       reservationId: id,
       eventId,
       status,
       ...(cancellationReason ? { reason: cancellationReason } : {}),
-      ...(attempts === null ? {} : { attempts }),
+      attempts: paymentAttempts,
       ageMs: ageMs(reservation),
     });
   }

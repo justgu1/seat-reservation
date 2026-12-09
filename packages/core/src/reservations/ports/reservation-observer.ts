@@ -5,9 +5,6 @@ export interface ReservationObserver {
   created(reservation: Reservation): void;
   /** A resend of an Idempotency Key was answered with the reservation it had already made. */
   replayed(): void;
-  /**
-   * The reservation left PENDING. `attempts` is how many payment attempts led to it; `null`
-   * when no payment did (Hold expiration).
-   */
-  settled(reservation: Reservation, attempts: number | null): void;
+  /** The reservation left PENDING. */
+  settled(reservation: Reservation): void;
 }

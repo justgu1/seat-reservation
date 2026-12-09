@@ -19,6 +19,8 @@ interface ReservationDocument {
   expiresAt: Date;
   cancellationReason: CancellationReason | null;
   traceparent: string | null;
+  paymentAttempts: number;
+  approvalDiscardedAt: Date | null;
 }
 
 function toReservation({ _id, eventId, ...rest }: ReservationDocument): Reservation {
@@ -54,6 +56,25 @@ export class MongoReservationRepository implements ReservationRepository {
       },
     );
     return doc && toReservation(doc);
+  }
+
+  async startPaymentAttempt(id: string): Promise<Reservation | null> {
+    const _id = parseUuid(id);
+    const doc =
+      _id &&
+      (await this.reservations.claimOne(
+        { _id, status: 'PENDING' },
+        { $inc: { paymentAttempts: 1 } },
+        { _id: 1 },
+      ));
+    return doc ? toReservation(doc) : null;
+  }
+
+  async markApprovalDiscarded(id: string, at: Date): Promise<boolean> {
+    return this.reservations.updateOneAtomic(
+      { _id: toUuid(id), status: 'CANCELLED', approvalDiscardedAt: null },
+      { $set: { approvalDiscardedAt: at } },
+    );
   }
 
   async findExpiredPending(now: Date, limit: number): Promise<string[]> {

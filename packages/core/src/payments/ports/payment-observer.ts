@@ -5,5 +5,5 @@ export type AttemptResult = 'approved' | 'declined' | 'transient_failure' | 'err
 export interface PaymentObserver {
   attempted(result: AttemptResult): void;
   /** An approval of a reservation that had already been cancelled. */
-  approvalDiscarded(): void;
+  approvalDiscarded(reservationId: string): void;
 }

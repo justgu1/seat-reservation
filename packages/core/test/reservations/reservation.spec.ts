@@ -42,6 +42,8 @@ describe('a new reservation', () => {
       updatedAt: now,
       expiresAt: new Date('2027-01-01T10:02:00.000Z'),
       cancellationReason: null,
+      paymentAttempts: 0,
+      approvalDiscardedAt: null,
     });
   });
 

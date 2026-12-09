@@ -16,6 +16,7 @@ function silent(): PaymentGateway & { answer: (outcome: PaymentOutcome) => void 
   const waiting: ((outcome: PaymentOutcome) => void)[] = [];
   return {
     charge: () => new Promise<PaymentOutcome>((resolve) => waiting.push(resolve)),
+    find: () => Promise.resolve(null),
     answer: (outcome) => {
       for (const resolve of waiting.splice(0)) resolve(outcome);
     },

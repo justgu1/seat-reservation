@@ -39,7 +39,10 @@ describe('delivery of the last retry when the DLQ publish fails', () => {
     ).body as { id: string };
 
     const mongo = createMongoClient(mongoUri(stack.mongo));
-    const gateway: PaymentGateway = { charge: () => Promise.reject(new TransientPaymentError()) };
+    const gateway: PaymentGateway = {
+      charge: () => Promise.reject(new TransientPaymentError()),
+      find: () => Promise.resolve(null),
+    };
     const published: string[] = [];
     let failNext = true;
     const router = {

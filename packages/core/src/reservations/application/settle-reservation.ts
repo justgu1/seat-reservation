@@ -16,13 +16,12 @@ export interface SettleDeps {
 /**
  * The one way a PENDING reservation ends, whoever asks (payment, retries, expiration): in one
  * transaction, only if it is still PENDING, with its seats sold or released. `IGNORED` when
- * someone else got there first. The observer is told after the commit; `attempts` is for it.
+ * someone else got there first. The observer is told after the commit.
  */
 export async function settleReservation(
   { unitOfWork, reservations, seats, clock, observer }: SettleDeps,
   reservationId: string,
   resolution: Resolution,
-  attempts: number | null = null,
 ): Promise<Resolution['status'] | 'IGNORED'> {
   const settled = await unitOfWork.run(async () => {
     const reservation = await reservations.resolve(reservationId, resolution, clock.now());
@@ -32,6 +31,6 @@ export async function settleReservation(
     return reservation;
   });
   if (!settled) return 'IGNORED';
-  observer.settled(settled, attempts);
+  observer.settled(settled);
   return resolution.status;
 }

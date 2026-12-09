@@ -55,12 +55,12 @@ A API e o worker enviam métricas, logs e traces por OTLP só ao OpenTelemetry C
 | `reservations.cancelled` | `reason` | canceladas, por Cancellation reason |
 | `reservations.confirmation.duration` | | segundos da criação à confirmação |
 | `reservations.idempotent_replays` | | reenvios respondidos com a mesma Reservation |
-| `payment.attempts` | `result`: `approved`, `declined`, `transient_failure`, `error` | chamadas ao gateway, contadas quando ele responde |
+| `payment.attempts` | `result`: `approved`, `declined`, `transient_failure`, `error` | chamadas ao gateway, contadas quando ele responde, não no commit |
 | `payment.approvals.discarded` | | aprovações de Reservations já canceladas |
 | `outbox.pending`, `outbox.oldest_pending.age` | | mensagens a publicar; iguais em todos os workers, agregar com `max` |
 
 - **Filas**: o Prometheus coleta o plugin do RabbitMQ (`rabbitmq_detailed_queue_messages`, `rabbitmq_detailed_queue_consumers`), fila a fila.
-- **Logs**: JSON no stdout e no Loki, com `trace_id`, `span_id` e serviço. Uma linha por requisição (método, rota, status, código do erro, duração e réplica) e uma por mudança de estado da Reservation (`reservationId`, `eventId`, estado, Cancellation reason, tentativas de pagamento e tempo desde o `createdAt`). Uma Hold expiration não traz tentativas: a varredura não as conhece. Nunca corpos nem headers.
+- **Logs**: JSON no stdout e no Loki, com `trace_id`, `span_id` e serviço. Uma linha por requisição (método, rota, status, código do erro, duração e réplica) e uma por mudança de estado da Reservation (`reservationId`, `eventId`, estado, Cancellation reason, tentativas de pagamento e tempo desde o `createdAt`). Nunca corpos nem headers.
 - **Traces**: um só por Reservation, da requisição ao resultado, passando pelo outbox, pela fila e pelos retries ([ADR 0012](docs/adr/0012-um-trace-por-reservation-atraves-da-fila.md)). `outbox wait` e `queue wait` mostram as esperas (a segunda inclui o atraso do retry). Cada Hold expiration abre o próprio trace, `hold expiration`, com um link para o da requisição. No Grafana, do log para o trace (campo `trace_id`) e do trace para os logs.
 
 #### Mudar `PAYMENT_RETRY_DELAYS_MS`
@@ -121,7 +121,8 @@ Mais detalhes: [`docs/adr/`](docs/adr), [`docs/specs/`](docs/specs) e o vocabul�
 - **Sem autenticação.** Por isso a Idempotency Key é global e dois clientes que escolham a mesma chave colidem. Use um UUID.
 - **Sem rate limit**, de propósito: o k6 trata `429` como falha.
 - **O relay e a expiração de reservas dependem de um worker no ar.**
-- **O gateway pode ser chamado duas vezes** em entregas simultâneas; só um resultado é gravado. Um gateway real receberia o `reservationId` como chave de idempotência, e uma aprovação descartada pediria estorno.
+- **O gateway pode ser chamado duas vezes** em entregas simultâneas ou repetidas; o `reservationId` é a chave de idempotência, então a cobrança é uma só e só um resultado é gravado.
+- **Sem estorno.** Uma aprovação que chega depois do cancelamento é registrada (`approvalDiscardedAt`, log e métrica), mas nada é devolvido.
 - **A DLQ não é reprocessada sozinha**: serve para inspeção.
 - **Os contadores de um Event são calculados a cada consulta**: corretos por construção, ao custo de uma agregação.
 - **O Tempo roda em modo monolítico**, indicado para instalações pequenas, não para produção.
@@ -130,7 +131,7 @@ Mais detalhes: [`docs/adr/`](docs/adr), [`docs/specs/`](docs/specs) e o vocabul�
 ## O que faria com mais tempo
 
 - MongoDB com três nós, autenticação e a Idempotency Key escopada por cliente.
-- Reprocessamento controlado da DLQ e idempotência no gateway.
+- Reprocessamento controlado da DLQ e estorno das aprovações descartadas.
 - Change streams para o relay, mantendo o polling como reforço.
 - Paginação do mapa de assentos e limite de reservas por pessoa.
 - Deploy em Kubernetes, com o mesmo desenho de observabilidade.

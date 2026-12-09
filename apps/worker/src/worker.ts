@@ -3,6 +3,7 @@ import {
   ExpireHolds,
   type PaymentGateway,
   ProcessPayment,
+  type ProcessPaymentDeps,
   RelayOutbox,
 } from '@seat/core';
 import {
@@ -64,12 +65,12 @@ function buildExpirationLoop(
 
 function buildConsumer(
   config: WorkerConfig,
-  deps: Omit<ConstructorParameters<typeof ProcessPayment>[0], 'onGatewayError'>,
-  rabbit: RabbitMq,
-  log: Log,
+  { rabbit, log, gateway }: { rabbit: RabbitMq; log: Log; gateway: PaymentGateway | undefined },
+  deps: ReturnType<typeof createMongoAdapters> & { observer: ProcessPaymentDeps['observer'] },
 ): PaymentConsumer {
   const processPayment = new ProcessPayment({
     ...deps,
+    gateway: gateway ?? new SimulatedPaymentGateway(config.payment, deps.gatewayCharges),
     onGatewayError: (error) => {
       log('error', 'payment gateway failed', { error: String(error) });
     },
@@ -92,12 +93,7 @@ export async function startWorker(
   );
 
   const observer = reservationTelemetry(log);
-  const consumer = buildConsumer(
-    config,
-    { ...adapters, observer, gateway: gateway ?? new SimulatedPaymentGateway(config.payment) },
-    rabbit,
-    log,
-  );
+  const consumer = buildConsumer(config, { rabbit, log, gateway }, { ...adapters, observer });
   const relayLoop = buildRelayLoop(config, adapters, rabbit, log);
   const expirationLoop = buildExpirationLoop(config, { ...adapters, observer }, log);
 
