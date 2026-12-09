@@ -3,6 +3,12 @@ import type { Seat, SeatCounters } from '../domain/event';
 export interface SeatRepository {
   /** Must run inside `UnitOfWork.run`. */
   insertMany(seats: Seat[]): Promise<void>;
+  /**
+   * Moves the seats from AVAILABLE to HELD for the reservation, in one conditional update.
+   * Returns the requested seats that could not be held, in request order: empty when all were.
+   * Seats already held stay so; the caller rolls the transaction back. Inside `UnitOfWork.run`.
+   */
+  hold(eventId: string, seatIds: string[], reservationId: string): Promise<string[]>;
   countersOf(eventId: string): Promise<SeatCounters>;
   /** In natural order: `A1`, `A2`, … `A10`, `B1`. */
   listOf(eventId: string): Promise<Seat[]>;

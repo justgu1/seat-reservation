@@ -9,6 +9,7 @@ describe('an unexpected failure', () => {
     app = await createApiApp({
       mongodbUri: 'mongodb://127.0.0.1:1/seat_reservation?serverSelectionTimeoutMS=1000',
       port: 0,
+      holdTtlSeconds: 120,
     });
     await app.init();
   });

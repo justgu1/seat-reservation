@@ -183,7 +183,7 @@ describe('editing an event', () => {
     it('lets exactly one of many simultaneous edits with the same If-Match win', async () => {
       const uri = mongoUri(api.mongo);
       for (let i = 0; i < 2; i++) {
-        const app = await createApiApp({ mongodbUri: uri, port: 0 });
+        const app = await createApiApp({ mongodbUri: uri, port: 0, holdTtlSeconds: 120 });
         await app.init();
         extra.push(app);
       }

@@ -12,7 +12,7 @@ describe('health', () => {
 
   beforeAll(async () => {
     mongo = await startMongo();
-    app = await createApiApp({ mongodbUri: mongoUri(mongo), port: 0 });
+    app = await createApiApp({ mongodbUri: mongoUri(mongo), port: 0, holdTtlSeconds: 120 });
     await app.init();
   }, 180_000);
 
@@ -31,7 +31,11 @@ describe('health', () => {
 
   it('stops being ready when an open connection to MongoDB stops answering', async () => {
     const proxy = await startFreezableProxy(mongo.getHost(), mongo.getMappedPort(27017));
-    const partitioned = await createApiApp({ mongodbUri: mongoUri(mongo, proxy.port), port: 0 });
+    const partitioned = await createApiApp({
+      mongodbUri: mongoUri(mongo, proxy.port),
+      port: 0,
+      holdTtlSeconds: 120,
+    });
     await partitioned.init();
     const server = partitioned.getHttpServer() as Parameters<typeof request>[0];
     await request(server).get('/health/ready').expect(200);
