@@ -1,8 +1,9 @@
 import os from 'node:os';
-import { setTimeout as delay } from 'node:timers/promises';
 import { MongoClient } from 'mongodb';
 
 const PING_TIMEOUT_MS = 2000;
+/** Longer than an election, so a failover is ridden out instead of failing the request. */
+const SERVER_SELECTION_TIMEOUT_MS = 15_000;
 
 /**
  * Connects lazily: the process boots even while MongoDB is still unreachable.
@@ -11,25 +12,21 @@ const PING_TIMEOUT_MS = 2000;
  */
 export function createMongoClient(uri: string): MongoClient {
   return new MongoClient(uri, {
-    serverSelectionTimeoutMS: PING_TIMEOUT_MS,
+    serverSelectionTimeoutMS: SERVER_SELECTION_TIMEOUT_MS,
     runtimeAdapters: { os },
   });
 }
 
-/** Bounded even when an open connection stops answering, which server selection does not cover. */
-export async function isMongoReachable(client: MongoClient): Promise<boolean> {
-  const timer = new AbortController();
-  const ping = client
+/**
+ * Bounded only for this probe, even when an open connection stops answering: the abort
+ * signal also releases the hung command and its connection.
+ */
+export function isMongoReachable(client: MongoClient): Promise<boolean> {
+  return client
     .db()
-    .command({ ping: 1 })
+    .command({ ping: 1 }, { signal: AbortSignal.timeout(PING_TIMEOUT_MS) })
     .then(
       () => true,
       () => false,
     );
-  const timeout = delay(PING_TIMEOUT_MS, false, { signal: timer.signal }).catch(() => false);
-  try {
-    return await Promise.race([ping, timeout]);
-  } finally {
-    timer.abort();
-  }
 }

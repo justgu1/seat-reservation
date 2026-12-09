@@ -2,6 +2,10 @@ name: seat-reservation
 
 x-app: &app
   image: seat-reservation:local
+  # Optional `.env`: its variables reach the containers (see .env.example).
+  env_file:
+    - path: .env
+      required: false
   environment:
     MONGODB_URI: mongodb://mongo:27017/seat_reservation?replicaSet=rs0
     SEED_ENABLED: ${SEED_ENABLED:-true}
@@ -60,7 +64,7 @@ services:
         - node
         - -e
         - >-
-          fetch('http://127.0.0.1:3000/health/ready').then((r) => process.exit(r.ok ? 0: 1), () => process.exit(1))
+          fetch(`http://127.0.0.1:$${process.env.PORT ?? 3000}/health/ready`).then((r) => process.exit(r.ok ? 0: 1), () => process.exit(1))
       interval: 3s
       timeout: 5s
       retries: 10

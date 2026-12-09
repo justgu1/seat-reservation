@@ -15,6 +15,7 @@ import {
   type MongoAdapters,
 } from '@seat/infra';
 import { MongoClient } from 'mongodb';
+import { JsonLogger } from './json-logger';
 import { ErrorFilter } from './error.filter';
 import { EventsController } from './events.controller';
 import { HealthController } from './health.controller';
@@ -58,5 +59,5 @@ export class ApiModule implements OnApplicationShutdown {
 }
 
 export function createApiApp(config: ApiConfig): Promise<INestApplication> {
-  return NestFactory.create(ApiModule.forRoot(config), { logger: ['error', 'warn'] });
+  return NestFactory.create(ApiModule.forRoot(config), { logger: new JsonLogger() });
 }

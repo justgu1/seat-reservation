@@ -6,7 +6,10 @@ describe('an unexpected failure', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    app = await createApiApp({ mongodbUri: 'mongodb://127.0.0.1:1/seat_reservation', port: 0 });
+    app = await createApiApp({
+      mongodbUri: 'mongodb://127.0.0.1:1/seat_reservation?serverSelectionTimeoutMS=1000',
+      port: 0,
+    });
     await app.init();
   });
 
