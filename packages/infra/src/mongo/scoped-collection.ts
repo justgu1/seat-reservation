@@ -104,8 +104,8 @@ export class ScopedCollection<T extends Document> {
     return this.collection.find(filter, readScope());
   }
 
-  aggregate<R extends Document>(pipeline: Document[]): Promise<R[]> {
-    const options: AggregateOptions = readScope();
+  aggregate<R extends Document>(pipeline: Document[], signal?: AbortSignal): Promise<R[]> {
+    const options: AggregateOptions = { ...readScope(), ...(signal ? { signal } : {}) };
     return this.collection.aggregate<R>(pipeline, options).toArray();
   }
 }

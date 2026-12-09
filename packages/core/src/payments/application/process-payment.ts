@@ -6,7 +6,12 @@ import type { ReservationObserver } from '../../reservations/ports/reservation-o
 import type { ReservationRepository } from '../../reservations/ports/reservation-repository';
 import { settleReservation } from '../../reservations/application/settle-reservation';
 import { RETRIES_EXHAUSTED, type Resolution } from '../../reservations/domain/resolution';
-import { type PaymentOutcome, resolutionOf, TransientPaymentError } from '../domain/payment';
+import {
+  GatewayStorageError,
+  type PaymentOutcome,
+  resolutionOf,
+  TransientPaymentError,
+} from '../domain/payment';
 import type { PaymentGateway } from '../ports/payment-gateway';
 import type { PaymentObserver } from '../ports/payment-observer';
 
@@ -54,8 +59,9 @@ export class ProcessPayment {
   /** Gives up after the last retry: cancels a still PENDING reservation and frees its seats. */
   async giveUp(reservationId: string): Promise<PaymentResult> {
     const result = await this.settle(reservationId, RETRIES_EXHAUSTED);
-    // The gateway may have approved and its answer never arrived.
-    if (result === 'CANCELLED') await this.discardIfApproved(reservationId);
+    // The gateway may have approved and its answer never arrived. Whether it was cancelled here
+    // or by an expiration meanwhile, no other delivery will come to look.
+    await this.lookForApproval(await this.deps.reservations.findById(reservationId));
     return result;
   }
 
@@ -66,13 +72,14 @@ export class ProcessPayment {
   private async alreadyEnded(reservationId: string): Promise<PaymentResult> {
     const reservation = await this.deps.reservations.findById(reservationId);
     if (!reservation) return 'IGNORED';
-    if (mayHoldApproval(reservation)) await this.discardIfApproved(reservationId);
+    await this.lookForApproval(reservation);
     return reservation.cancellationReason === 'RETRIES_EXHAUSTED' ? 'RETRIES_EXHAUSTED' : 'IGNORED';
   }
 
-  private async discardIfApproved(reservationId: string): Promise<void> {
-    if ((await this.deps.gateway.find(reservationId)) !== 'APPROVED') return;
-    await this.discardApproval(reservationId);
+  private async lookForApproval(reservation: Reservation | null): Promise<void> {
+    if (!reservation || !mayHoldApproval(reservation)) return;
+    if ((await this.deps.gateway.find(reservation.id)) !== 'APPROVED') return;
+    await this.discardApproval(reservation.id);
   }
 
   /** Recorded on a cancelled reservation only, and once: only then is it told. */
@@ -91,6 +98,7 @@ export class ProcessPayment {
       observer.attempted(outcome === 'APPROVED' ? 'approved' : 'declined');
       return outcome;
     } catch (error) {
+      if (error instanceof GatewayStorageError) throw error;
       observer.attempted(error instanceof TransientPaymentError ? 'transient_failure' : 'error');
       onGatewayError?.(error);
       return null;

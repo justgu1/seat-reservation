@@ -46,7 +46,7 @@ export {
   type PaymentResult,
   type ProcessPaymentDeps,
 } from './payments/application/process-payment';
-export { TransientPaymentError } from './payments/domain/payment';
+export { GatewayStorageError, TransientPaymentError } from './payments/domain/payment';
 export type { PaymentOutcome } from './payments/domain/payment';
 export type { PaymentGateway } from './payments/ports/payment-gateway';
 export {

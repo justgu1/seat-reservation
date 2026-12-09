@@ -1,9 +1,7 @@
 import type { Span } from '../../api/test/support/fake-collector';
-import { mongoUri } from '../../api/test/support/mongo';
 import { useProcesses } from './support/harness';
-import { kill, startProcess } from './support/processes';
+import { kill } from './support/processes';
 import { eventually } from './support/stack';
-import { startToggleProxy } from './support/toggle-proxy';
 
 /** The names of a span and of its ancestors, up to the root of the trace. */
 function lineage(spans: Span[], span: Span): string[] {
@@ -12,7 +10,7 @@ function lineage(spans: Span[], span: Span): string[] {
 }
 
 describe('the telemetry of a reservation, from the request to the result', () => {
-  const { mongo, rabbit, collector, start, post, reserve, statusOf } = useProcesses();
+  const { rabbit, collector, start, post, reserve, statusOf, brokerProxy } = useProcesses();
 
   // The express layers carry the route too: the request span is the one with the method.
   const requestSpan = () =>
@@ -146,9 +144,9 @@ describe('the telemetry of a reservation, from the request to the result', () =>
 
   it('traces the waits once, whatever the broker outage and the redeliveries', async () => {
     const api = await start('api');
-    const broker = await startToggleProxy(rabbit().getHost(), rabbit().getMappedPort(5672));
+    const broker = await brokerProxy();
     const slow = await start('worker', {
-      RABBITMQ_URL: `amqp://guest:guest@127.0.0.1:${String(broker.port)}`,
+      RABBITMQ_URL: broker.url,
       PAYMENT_MIN_LATENCY_MS: '30000',
       PAYMENT_MAX_LATENCY_MS: '30000',
     });
@@ -175,17 +173,37 @@ describe('the telemetry of a reservation, from the request to the result', () =>
       relay: spansOfRequest('outbox relay').length,
       queueWait: spansOfRequest('queue wait').length,
     }).toEqual({ outboxWait: 1, relay: 1, queueWait: 1 });
-    broker.close();
+  }, 60_000);
+
+  it('traces nothing of the publishes the broker refuses', async () => {
+    const ctl = async (...args: string[]) => {
+      const { exitCode, output } = await rabbit().exec(['rabbitmqctl', ...args]);
+      if (exitCode !== 0) throw new Error(output);
+    };
+    const api = await start('api');
+    await start('worker');
+    // A queue that takes nothing and says so: every publish to it is nacked.
+    const full = '{"max-length":0,"overflow":"reject-publish"}';
+    await ctl('set_policy', 'full', '^payment$', full, '--apply-to', 'queues');
+    const { reservationId } = await reserve(api).finally(() =>
+      new Promise((resolve) => setTimeout(resolve, 1500)).then(() => ctl('clear_policy', 'full')),
+    );
+    expect(await statusOf(api, reservationId)).toBe('CONFIRMED');
+    await collector().until(() => spansOfRequest('payment process').length > 0);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    expect({
+      outboxWait: spansOfRequest('outbox wait').length,
+      relay: spansOfRequest('outbox relay').length,
+      publishes: spansOfRequest('publish <default>').length,
+    }).toEqual({ outboxWait: 1, relay: 1, publishes: 0 });
   }, 60_000);
 
   it('reports the outbox backlog while the broker is away', async () => {
     const api = await start('api');
     const { reservationId } = await reserve(api);
     // Nothing listens there: the worker keeps trying to connect and publishes nothing.
-    const unready = await startProcess('worker', collector(), {
-      MONGODB_URI: mongoUri(mongo()),
-      RABBITMQ_URL: 'amqp://127.0.0.1:1',
-    });
+    const unready = await start('worker', { RABBITMQ_URL: 'amqp://127.0.0.1:1' });
 
     await collector().until(
       () =>

@@ -9,9 +9,14 @@ export function contextOf(traceparent: unknown): Context {
   return propagation.extract(ROOT_CONTEXT, { traceparent });
 }
 
-/** The `traceparent` of the span running now; `null` with no telemetry. */
-export function activeTraceparent(): string | null {
+/** The `traceparent` of the span of a context; `null` with no telemetry. */
+export function traceparentOf(spanContext: Context): string | null {
   const carrier: Record<string, string> = {};
-  propagation.inject(context.active(), carrier);
+  propagation.inject(spanContext, carrier);
   return carrier.traceparent ?? null;
+}
+
+/** The one of the span running now. */
+export function activeTraceparent(): string | null {
+  return traceparentOf(context.active());
 }

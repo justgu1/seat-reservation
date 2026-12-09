@@ -45,10 +45,11 @@ export async function startProcess(
   });
   const base = `http://127.0.0.1:${String(port)}`;
   for (let attempt = 0; attempt < 100; attempt++) {
-    if ((await fetch(`${base}/health/live`).catch(() => null))?.ok) break;
+    if ((await fetch(`${base}/health/live`).catch(() => null))?.ok) return { base, child };
     await sleep(100);
   }
-  return { base, child };
+  await kill({ base, child });
+  throw new Error(`${name} did not answer on ${base}`);
 }
 
 export async function kill({ child }: Running): Promise<void> {

@@ -1,8 +1,9 @@
-import { context, SpanStatusCode, trace } from '@opentelemetry/api';
+import { context, type Context, SpanKind, trace } from '@opentelemetry/api';
+import { suppressTracing } from '@opentelemetry/core';
 import type { MessagePublisher, ReservationCreated } from '@seat/core';
 import { PAYMENT_QUEUE } from './payment-topology';
 import type { RabbitMq } from './rabbitmq';
-import { contextOf, SCOPE } from '../telemetry/trace-context';
+import { contextOf, SCOPE, traceparentOf } from '../telemetry/trace-context';
 
 /** What the worker reads from the `payment` queue. */
 export interface PaymentMessage {
@@ -18,35 +19,32 @@ export interface PaymentMessage {
 export class RabbitMessagePublisher implements MessagePublisher {
   constructor(private readonly rabbit: RabbitMq) {}
 
-  publish(message: ReservationCreated): Promise<void> {
-    // With the broker away the relay tries again and again: those attempts, refused at once,
-    // would pile spans up in the trace of the reservation.
-    if (!this.rabbit.isReady()) return this.send(message);
-    const { traceparent, createdAt } = message;
-    return context.with(contextOf(traceparent), () => {
-      const tracer = trace.getTracer(SCOPE);
-      tracer.startSpan('outbox wait', { startTime: createdAt }).end();
-      return tracer.startActiveSpan('outbox relay', async (span) => {
-        try {
-          await this.send(message);
-        } catch (error) {
-          span.setStatus({ code: SpanStatusCode.ERROR });
-          throw error;
-        } finally {
-          span.end();
-        }
-      });
-    });
+  /**
+   * Nothing is recorded unless the broker confirms: while it refuses or is away, the relay tries
+   * again and again, and each attempt would add to the trace. So the spans are the application's
+   * own (the instrumentation is silenced), and only a confirmed publish ends them.
+   */
+  async publish(message: ReservationCreated): Promise<void> {
+    const parent = contextOf(message.traceparent);
+    const tracer = trace.getTracer(SCOPE);
+    const startTime = Date.now();
+    const relay = tracer.startSpan('outbox relay', { kind: SpanKind.PRODUCER, startTime }, parent);
+    await this.send(message, trace.setSpan(parent, relay));
+    tracer.startSpan('outbox wait', { startTime: message.createdAt }, parent).end(startTime);
+    relay.end();
   }
 
-  private send({ id, reservationId, eventId, traceparent }: ReservationCreated): Promise<void> {
+  private send(message: ReservationCreated, relayed: Context): Promise<void> {
+    const { id, reservationId, eventId } = message;
+    const traceparent = traceparentOf(relayed) ?? message.traceparent;
     const body: PaymentMessage = { reservationId, eventId };
-    return this.rabbit.publish(PAYMENT_QUEUE, Buffer.from(JSON.stringify(body)), {
-      messageId: id,
-      type: 'ReservationCreated',
-      contentType: 'application/json',
-      // Replaced by the instrumentation of the publishing, which is a child of this span.
-      headers: traceparent === null ? {} : { traceparent },
-    });
+    return context.with(suppressTracing(relayed), () =>
+      this.rabbit.publish(PAYMENT_QUEUE, Buffer.from(JSON.stringify(body)), {
+        messageId: id,
+        type: 'ReservationCreated',
+        contentType: 'application/json',
+        headers: traceparent === null ? {} : { traceparent },
+      }),
+    );
   }
 }

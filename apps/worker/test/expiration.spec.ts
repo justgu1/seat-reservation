@@ -92,6 +92,47 @@ describe('hold expiration', () => {
     await worker.stop();
   });
 
+  it('looks for an approval when it gives up on a reservation that expired meanwhile', async () => {
+    const logs: string[] = [];
+    let calls = 0;
+    let fail: () => void = () => undefined;
+    // The answer of the last attempt is lost, though the provider approved the charge.
+    const gateway: PaymentGateway = {
+      charge: () => {
+        if (++calls === 1) return Promise.reject(new Error('no answer'));
+        return new Promise((_resolve, reject) => {
+          fail = () => {
+            reject(new Error('no answer'));
+          };
+        });
+      },
+      find: () => Promise.resolve('APPROVED'),
+    };
+    const payment = {
+      minLatencyMs: 0,
+      maxLatencyMs: 0,
+      declineRate: 0,
+      transientErrorRate: 0,
+      retryDelaysMs: [100],
+      prefetch: 10,
+    };
+    const worker = await stack.startWorker({ payment }, gateway, (_level, message) =>
+      logs.push(message),
+    );
+    const { reservationId } = await reserve();
+    await settled(reservationId);
+
+    fail();
+    await eventually(
+      () => Promise.resolve(logs),
+      (found) => found.includes('approval discarded'),
+      5000,
+    );
+
+    expect(logs).toContain('approval discarded');
+    await worker.stop();
+  });
+
   it('expires with RabbitMQ down, and ignores the message when it returns', async () => {
     const worker = await stack.startWorker();
     stack.broker.down();

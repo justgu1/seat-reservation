@@ -4,6 +4,7 @@ import { FakeCollector } from '../../../api/test/support/fake-collector';
 import { migrate, mongoUri, startMongo } from '../../../api/test/support/mongo';
 import { kill, type Running, startProcess } from './processes';
 import { eventually, startRabbit } from './stack';
+import { startToggleProxy } from './toggle-proxy';
 
 const FAST_PAYMENT = {
   PAYMENT_MIN_LATENCY_MS: '0',
@@ -22,6 +23,7 @@ export function useProcesses() {
   let rabbit: StartedRabbitMQContainer;
   let collector: FakeCollector;
   let running: Running[] = [];
+  const proxies: Awaited<ReturnType<typeof startToggleProxy>>[] = [];
 
   beforeAll(async () => {
     [mongo, rabbit] = await Promise.all([startMongo(), startRabbit()]);
@@ -36,6 +38,7 @@ export function useProcesses() {
   afterEach(async () => {
     await Promise.all(running.map(kill));
     running = [];
+    for (const proxy of proxies.splice(0)) proxy.close();
     await collector.stop();
   });
 
@@ -67,6 +70,12 @@ export function useProcesses() {
     const reservation = await post(api, path, { seatIds: ['A1'] }, key);
     return { path, key, reservationId: reservation.body.id };
   };
+  /** A proxy in front of the broker, so that it can be taken away; closed after the test. */
+  const brokerProxy = async () => {
+    const proxy = await startToggleProxy(rabbit.getHost(), rabbit.getMappedPort(5672));
+    proxies.push(proxy);
+    return { ...proxy, url: `amqp://guest:guest@127.0.0.1:${String(proxy.port)}` };
+  };
   /** The final status, waiting while it is PENDING. */
   const statusOf = async (api: Running, id: string) =>
     eventually(
@@ -84,5 +93,6 @@ export function useProcesses() {
     post,
     reserve,
     statusOf,
+    brokerProxy,
   };
 }

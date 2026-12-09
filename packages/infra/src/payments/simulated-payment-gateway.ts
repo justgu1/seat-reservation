@@ -1,6 +1,11 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { GatewayCharges } from '../mongo/payments/gateway-charges';
-import { type PaymentGateway, type PaymentOutcome, TransientPaymentError } from '@seat/core';
+import {
+  GatewayStorageError,
+  type PaymentGateway,
+  type PaymentOutcome,
+  TransientPaymentError,
+} from '@seat/core';
 
 export interface SimulatedGatewaySettings {
   minLatencyMs: number;
@@ -9,6 +14,13 @@ export interface SimulatedGatewaySettings {
   declineRate: number;
   /** Chance, from 0 to 1, of a Transient payment failure (decided before the decline). */
   transientErrorRate: number;
+}
+
+/** The charges are kept in our database: its failures are not answers of the provider. */
+function ours<T>(read: Promise<T>): Promise<T> {
+  return read.catch((error: unknown) => {
+    throw new GatewayStorageError(error);
+  });
 }
 
 /** Answers after a random delay, failing or approving or declining by chance. `random` returns [0, 1). */
@@ -28,20 +40,20 @@ export class SimulatedPaymentGateway implements PaymentGateway {
   async charge(reservationId: string): Promise<PaymentOutcome> {
     const { minLatencyMs, maxLatencyMs, transientErrorRate } = this.settings;
     const latency = minLatencyMs + this.random() * (maxLatencyMs - minLatencyMs);
-    let outcome = await this.charges.find(reservationId);
+    let outcome = await this.find(reservationId);
     if (outcome === null) {
       if (this.random() < transientErrorRate) {
         await sleep(latency);
         throw new TransientPaymentError();
       }
-      outcome = await this.charges.keep(reservationId, this.decide());
+      outcome = await ours(this.charges.keep(reservationId, this.decide()));
     }
     await sleep(latency);
     return outcome;
   }
 
   find(reservationId: string): Promise<PaymentOutcome | null> {
-    return this.charges.find(reservationId);
+    return ours(this.charges.find(reservationId));
   }
 
   private decide(): PaymentOutcome {

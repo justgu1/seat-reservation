@@ -8,6 +8,17 @@ export class TransientPaymentError extends Error {
   }
 }
 
+/**
+ * The gateway adapter could not reach storage of ours: not an answer of the provider, so it
+ * spends no retry and the delivery is given back.
+ */
+export class GatewayStorageError extends Error {
+  constructor(cause: unknown) {
+    super('payment gateway storage unavailable', { cause });
+    this.name = 'GatewayStorageError';
+  }
+}
+
 /** The gateway's final answer. A temporary failure is not an outcome. */
 export type PaymentOutcome = 'APPROVED' | 'DECLINED';
 

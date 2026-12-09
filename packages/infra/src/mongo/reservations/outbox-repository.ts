@@ -15,6 +15,9 @@ interface OutboxDocument {
   publishedAt: Date | null;
 }
 
+/** Short: the export of every metric of the worker waits for the answer. */
+const BACKLOG_TIMEOUT_MS = 2000;
+
 /** The messages still to be published. */
 export interface OutboxBacklog {
   backlog(): Promise<{ count: number; oldest: Date | null }>;
@@ -66,10 +69,13 @@ export class MongoOutboxRepository implements OutboxRepository, OutboxBacklog {
   }
 
   async backlog(): Promise<{ count: number; oldest: Date | null }> {
-    const [found] = await this.outbox.aggregate<{ count: number; oldest: Date }>([
-      { $match: { publishedAt: null } },
-      { $group: { _id: null, count: { $sum: 1 }, oldest: { $min: '$createdAt' } } },
-    ]);
+    const [found] = await this.outbox.aggregate<{ count: number; oldest: Date }>(
+      [
+        { $match: { publishedAt: null } },
+        { $group: { _id: null, count: { $sum: 1 }, oldest: { $min: '$createdAt' } } },
+      ],
+      AbortSignal.timeout(BACKLOG_TIMEOUT_MS),
+    );
     return found ?? { count: 0, oldest: null };
   }
 

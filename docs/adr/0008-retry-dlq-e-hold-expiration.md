@@ -31,7 +31,7 @@ Não há lock nem lease antes do gateway.
 
 **Expirar contra aprovar**: vence quem fizer primeiro a transição a partir de `PENDING`. Uma aprovação que chega depois da expiração é descartada, com log e métrica. Uma aprovação gravada antes da varredura vale, mesmo com o prazo vencido: o relógio não é conferido ao aprovar.
 
-**Gateway e aprovação descartada**: o `reservationId` é a chave de idempotência, então uma entrega repetida recebe a mesma resposta, mesmo que o worker tenha morrido antes dela. Uma aprovação que não vale mais é marcada na Reservation, uma vez, e só então contada. O gateway simulado guarda as cobranças em `gateway_charges`, no lugar do banco do provedor.
+**Gateway e aprovação descartada**: o `reservationId` é a chave de idempotência, então uma entrega repetida recebe a mesma resposta, mesmo que o worker tenha morrido antes dela. Uma aprovação que não vale mais é marcada na Reservation, uma vez, e só então contada. O gateway simulado guarda as cobranças em `gateway_charges`, no lugar do banco do provedor. Falhar ao ler ou gravar ali não é resposta do provedor: a entrega volta para a fila sem gastar retry.
 
 **Padrões iniciais**, a validar nos testes e no k6: 3 retries (1 s, 5 s e 15 s), prefetch 10 e `HOLD_TTL_SECONDS=120`, abaixo dos 150 s que o `k6/chaos.js` espera.
 

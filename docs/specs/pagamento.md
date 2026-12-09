@@ -69,7 +69,7 @@ Um worker, em quantas réplicas for preciso, publica o que está no outbox, cons
 
 **Gateway simulado e portas**
 
-- O gateway cobra uma vez por `reservationId` (chave de idempotência): repetir devolve a mesma resposta final, e uma falha temporária não grava nada. O simulado guarda as cobranças na coleção `gateway_charges`, que faz o papel do banco do provedor.
+- O gateway cobra uma vez por `reservationId` (chave de idempotência): repetir devolve a mesma resposta final, e uma falha temporária não grava nada. O simulado guarda as cobranças na coleção `gateway_charges`, que faz o papel do banco do provedor; falhar ao acessá-la devolve a entrega, sem gastar retry.
 - Portas `PaymentGateway`, `MessagePublisher` e `Clock`; aleatoriedade é função injetada. O consumidor é adaptador de entrada, sem porta.
 - O caso de uso do pagamento devolve confirmada, cancelada, ignorada ou falha transitória; o consumidor escolhe retry ou DLQ. O número de retries vem da mensagem; o contador da Reservation é só para o operador.
 
