@@ -17,6 +17,7 @@ function failing(...errors: Error[]): PaymentGateway & { calls: () => number } {
   let calls = 0;
   return {
     calls: () => calls,
+    find: () => Promise.resolve(null),
     charge: (): Promise<PaymentOutcome> => {
       const error = errors[calls++];
       return error ? Promise.reject(error) : Promise.resolve('APPROVED');

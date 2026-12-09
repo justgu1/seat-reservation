@@ -12,8 +12,8 @@ O worker publica na fila de retry ou na DLQ com publisher confirm e só então d
 
 **Consumo**:
 
-1. Lê a Reservation. Se não estiver `PENDING`, dá ack sem fazer nada.
-2. Chama o gateway.
+1. Soma uma tentativa na Reservation, numa só operação e apenas se ela estiver `PENDING`. Se não estiver, consulta o gateway quando pode haver uma aprovação não registrada (cancelada, com tentativa e sem recusa) e dá ack.
+2. Chama o gateway, que cobra uma vez por `reservationId`.
 3. Numa transação, muda a Reservation somente se ela ainda estiver `PENDING` e atualiza os Seats.
 4. Dá ack depois do commit.
 
@@ -31,6 +31,8 @@ Não há lock nem lease antes do gateway.
 
 **Expirar contra aprovar**: vence quem fizer primeiro a transição a partir de `PENDING`. Uma aprovação que chega depois da expiração é descartada, com log e métrica. Uma aprovação gravada antes da varredura vale, mesmo com o prazo vencido: o relógio não é conferido ao aprovar.
 
+**Gateway e aprovação descartada**: o `reservationId` é a chave de idempotência, então uma entrega repetida recebe a mesma resposta, mesmo que o worker tenha morrido antes dela. Uma aprovação que não vale mais é marcada na Reservation, uma vez, e só então contada. O gateway simulado guarda as cobranças em `gateway_charges`, no lugar do banco do provedor. Falhar ao ler ou gravar ali não é resposta do provedor: a entrega volta para a fila sem gastar retry.
+
 **Padrões iniciais**, a validar nos testes e no k6: 3 retries (1 s, 5 s e 15 s), prefetch 10 e `HOLD_TTL_SECONDS=120`, abaixo dos 150 s que o `k6/chaos.js` espera.
 
 ## Considered Options
@@ -46,6 +48,7 @@ Não há lock nem lease antes do gateway.
 
 - Com o RabbitMQ fora do ar ou a fila atrasada além do prazo, Reservations são canceladas sem nenhuma tentativa de pagamento.
 - Sem nenhum worker no ar, nada expira até um voltar.
-- Entregas simultâneas, ou uma falha depois da resposta do gateway, podem chamá-lo duas vezes; só um resultado é gravado. Um gateway real receberia o `reservationId` como chave de idempotência, e uma aprovação descartada pediria estorno.
+- Entregas simultâneas, ou uma falha depois da resposta do gateway, podem chamá-lo duas vezes; a cobrança é uma só e só um resultado é gravado. Uma aprovação descartada pediria estorno, que não é feito.
+- Cada tentativa custa uma escrita no lugar da leitura da Reservation.
 - Se o cancelamento por tentativas esgotadas também falhar (MongoDB fora), a Hold expiration cobre.
 - Uma mensagem que derrube o worker não tem limite de reentregas; depois da Hold expiration, ela é descartada se o worker chegar a ler o status.

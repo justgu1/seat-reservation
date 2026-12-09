@@ -19,6 +19,8 @@ interface ReservationDocument {
   expiresAt: Date;
   cancellationReason: CancellationReason | null;
   traceparent: string | null;
+  paymentAttempts: number;
+  approvalDiscardedAt: Date | null;
 }
 
 function toReservation({ _id, eventId, ...rest }: ReservationDocument): Reservation {
@@ -42,8 +44,8 @@ export class MongoReservationRepository implements ReservationRepository {
     return doc ? toReservation(doc) : null;
   }
 
-  resolve(id: string, resolution: Resolution, at: Date): Promise<boolean> {
-    return this.reservations.updateOne(
+  async resolve(id: string, resolution: Resolution, at: Date): Promise<Reservation | null> {
+    const doc = await this.reservations.findOneAndUpdate(
       { _id: toUuid(id), status: 'PENDING' },
       {
         $set: {
@@ -53,7 +55,28 @@ export class MongoReservationRepository implements ReservationRepository {
         },
       },
     );
+    return doc && toReservation(doc);
   }
+
+  async startPaymentAttempt(id: string): Promise<Reservation | null> {
+    const _id = parseUuid(id);
+    const doc =
+      _id &&
+      (await this.reservations.claimOne(
+        { _id, status: 'PENDING' },
+        { $inc: { paymentAttempts: 1 } },
+        { _id: 1 },
+      ));
+    return doc ? toReservation(doc) : null;
+  }
+
+  async markApprovalDiscarded(id: string, at: Date): Promise<boolean> {
+    return this.reservations.updateOneAtomic(
+      { _id: toUuid(id), status: 'CANCELLED', approvalDiscardedAt: null },
+      { $set: { approvalDiscardedAt: at } },
+    );
+  }
+
   async findExpiredPending(now: Date, limit: number): Promise<string[]> {
     const expired = await this.reservations
       .find({ status: 'PENDING', expiresAt: { $lte: now } })

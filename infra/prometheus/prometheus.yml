@@ -12,3 +12,13 @@ storage:
   tsdb:
     # Several replicas send their batches independently.
     out_of_order_time_window: 30m
+
+# The queues, from the Prometheus plugin of RabbitMQ (on in the management image). The default
+# `/metrics` adds everything up; the DLQ and consumer alerts need it queue by queue.
+scrape_configs:
+  - job_name: rabbitmq
+    metrics_path: /metrics/detailed
+    params:
+      family: [queue_coarse_metrics, queue_consumer_count]
+    static_configs:
+      - targets: ['rabbitmq:15692']

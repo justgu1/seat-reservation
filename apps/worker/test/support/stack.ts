@@ -46,12 +46,13 @@ export interface Stack {
   stop: () => Promise<void>;
 }
 
+/** Past the default 30 s: every suite starts its containers at the same time. */
+export const startRabbit = () =>
+  new RabbitMQContainer(composeRabbitImage()).withStartupTimeout(120_000).start();
+
 /** The API, MongoDB and RabbitMQ for real; workers are started by each test. */
 export async function startStack(holdTtlSeconds = 120): Promise<Stack> {
-  const [mongo, rabbit] = await Promise.all([
-    startMongo(),
-    new RabbitMQContainer(composeRabbitImage()).start(),
-  ]);
+  const [mongo, rabbit] = await Promise.all([startMongo(), startRabbit()]);
   migrate(mongoUri(mongo));
   const broker = await startToggleProxy(rabbit.getHost(), rabbit.getMappedPort(5672));
   const app = await createApiApp({ mongodbUri: mongoUri(mongo), port: 0, holdTtlSeconds });

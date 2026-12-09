@@ -24,6 +24,8 @@ x-app: &app
     OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_traceidratio}
     OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1}
+    # The SDK's own default is a minute: too slow for a sale, and for the alerts.
+    OTEL_METRIC_EXPORT_INTERVAL: ${OTEL_METRIC_EXPORT_INTERVAL:-15000}
 
 services:
   mongo:

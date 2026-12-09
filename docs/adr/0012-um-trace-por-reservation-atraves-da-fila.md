@@ -4,6 +4,8 @@ O trabalho assíncrono de uma Reservation continua o trace da requisição que a
 
 A Hold expiration é a exceção: a varredura não nasce de uma requisição, então cada expiração abre um trace próprio, com um span link para o original. Para isso o `traceparent` é gravado também na Reservation, porque o documento do outbox é apagado depois de 24 h.
 
+A publicação do relay só entra no trace quando o broker a confirma: com ele fora ou recusando, o relay tenta sem parar, e cada tentativa somaria spans.
+
 ## Considered Options
 
 - **Span links no consumo**, como sugere a convenção de mensageria do OpenTelemetry: separa produtor e consumidor, mas obriga a saltar entre traces para seguir uma Reservation, e aqui cada mensagem tem uma só origem.

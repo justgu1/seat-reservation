@@ -1,9 +1,11 @@
+// First: the instrumentations patch `mongodb`, `amqplib` and `pino` as they load.
+import { telemetry } from './telemetry';
 import { loadWorkerConfig } from '@seat/infra';
-import { jsonLog } from './log';
+import { log } from './log';
 import { startWorker } from './worker';
 
 async function main(): Promise<void> {
-  const worker = await startWorker(loadWorkerConfig(process.env), jsonLog);
+  const worker = await startWorker(loadWorkerConfig(process.env), log);
   const shutdown = () => {
     worker
       .stop()
@@ -11,6 +13,8 @@ async function main(): Promise<void> {
         process.stderr.write(`shutdown failed: ${String(error)}\n`);
         process.exitCode = 1;
       })
+      .then(() => telemetry.shutdown())
+      .catch(() => undefined)
       .finally(() => {
         process.exit();
       });

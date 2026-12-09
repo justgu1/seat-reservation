@@ -15,6 +15,10 @@ export interface Reservation {
   cancellationReason: CancellationReason | null;
   /** W3C trace context of the request that created it; `null` when the caller sent none. */
   traceparent: string | null;
+  /** How many times its payment was attempted. Kept for the operator: retries do not read it. */
+  paymentAttempts: number;
+  /** When an approval that came after the cancellation was discarded; a refund would be due. */
+  approvalDiscardedAt: Date | null;
 }
 
 export interface ReservationRequest {
@@ -49,6 +53,8 @@ export function newReservation(
     updatedAt: now,
     expiresAt: new Date(now.getTime() + holdTtlSeconds * 1000),
     cancellationReason: null,
+    paymentAttempts: 0,
+    approvalDiscardedAt: null,
   };
 }
 

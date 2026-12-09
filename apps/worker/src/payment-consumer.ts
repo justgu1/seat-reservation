@@ -52,15 +52,8 @@ export class PaymentConsumer {
       await this.sendToDlqAfterRedelivery(message, delivery);
       return;
     }
-    if (result === 'APPROVAL_DISCARDED') {
-      this.log('warn', 'approval discarded', {
-        reservationId,
-        reason: 'reservation already cancelled',
-      });
-    }
     if (result === 'TRANSIENT_FAILURE') await this.retryOrGiveUp(message, delivery);
-    else if (result !== 'APPROVAL_DISCARDED')
-      this.log('info', 'payment processed', { reservationId, result });
+    else if (result === 'IGNORED') this.log('info', 'payment ignored', { reservationId });
   }
 
   private async retryOrGiveUp({ reservationId }: PaymentMessage, delivery: Delivery) {

@@ -31,6 +31,8 @@ export type {
   ReservationRequest,
   ReservationStatus,
 } from './reservations/domain/reservation';
+export type { ReservationObserver } from './reservations/ports/reservation-observer';
+export type { AttemptResult, PaymentObserver } from './payments/ports/payment-observer';
 export type { OutboxRepository } from './reservations/ports/outbox-repository';
 export type { ReservationRepository } from './reservations/ports/reservation-repository';
 export type { Clock } from './shared/clock';
@@ -44,7 +46,7 @@ export {
   type PaymentResult,
   type ProcessPaymentDeps,
 } from './payments/application/process-payment';
-export { TransientPaymentError } from './payments/domain/payment';
+export { GatewayStorageError, TransientPaymentError } from './payments/domain/payment';
 export type { PaymentOutcome } from './payments/domain/payment';
 export type { PaymentGateway } from './payments/ports/payment-gateway';
 export {

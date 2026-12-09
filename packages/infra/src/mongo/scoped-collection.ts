@@ -68,9 +68,24 @@ export class ScopedCollection<T extends Document> {
     return this.collection.findOneAndUpdate(filter, update, { sort, returnDocument: 'after' });
   }
 
-  /** Atomic update of one document, outside any transaction (see `claimOne`). */
-  async updateOneAtomic(filter: Filter<T>, update: UpdateFilter<T>): Promise<void> {
-    await this.collection.updateOne(filter, update);
+  /** Atomic update of one document, outside any transaction (see `claimOne`): whether it changed. */
+  async updateOneAtomic(filter: Filter<T>, update: UpdateFilter<T>): Promise<boolean> {
+    const result = await this.collection.updateOne(filter, update);
+    return result.modifiedCount === 1;
+  }
+
+  /**
+   * The matching document, inserted from `insert` first when there is none, in one atomic step
+   * outside any transaction: concurrent calls all get the one that was inserted.
+   */
+  async findOrInsert(filter: Filter<T>, insert: OptionalUnlessRequiredId<T>): Promise<WithId<T>> {
+    const found = await this.collection.findOneAndUpdate(
+      filter,
+      { $setOnInsert: insert } as UpdateFilter<T>,
+      { upsert: true, returnDocument: 'after' },
+    );
+    if (!found) throw new Error('An upsert returned no document');
+    return found;
   }
 
   /** Atomic conditional update of one document: the updated one, or `null` if none matched. */
@@ -89,8 +104,8 @@ export class ScopedCollection<T extends Document> {
     return this.collection.find(filter, readScope());
   }
 
-  aggregate<R extends Document>(pipeline: Document[]): Promise<R[]> {
-    const options: AggregateOptions = readScope();
+  aggregate<R extends Document>(pipeline: Document[], signal?: AbortSignal): Promise<R[]> {
+    const options: AggregateOptions = { ...readScope(), ...(signal ? { signal } : {}) };
     return this.collection.aggregate<R>(pipeline, options).toArray();
   }
 }

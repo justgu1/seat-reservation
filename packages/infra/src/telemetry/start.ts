@@ -1,7 +1,9 @@
 import { hostname } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { AmqplibInstrumentation } from '@opentelemetry/instrumentation-amqplib';
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
+import { MongoDBInstrumentation } from '@opentelemetry/instrumentation-mongodb';
 import { PinoInstrumentation } from '@opentelemetry/instrumentation-pino';
 import { startNodeSdk } from '@opentelemetry/sdk-node';
 
@@ -13,7 +15,8 @@ export interface Telemetry {
 const HEALTH = /^\/health(\/|\?|$)/;
 
 /**
- * Starts OpenTelemetry. It must run before anything that loads `http`, `express` or `pino`, which
+ * Starts OpenTelemetry. It must run before anything that loads `http`, `express`, `pino`, `mongodb` or
+ * `amqplib`, which
  * is why it lives apart from the rest of the infrastructure: importing the barrel first would
  * load them unpatched.
  *
@@ -32,6 +35,9 @@ export function startTelemetry(serviceName: string): Telemetry {
       }),
       new ExpressInstrumentation(),
       new PinoInstrumentation(),
+      // Only inside a span: the polling of an idle relay or sweep makes none.
+      new MongoDBInstrumentation(),
+      new AmqplibInstrumentation(),
     ],
   });
 

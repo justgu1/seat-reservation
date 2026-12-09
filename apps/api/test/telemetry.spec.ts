@@ -89,6 +89,10 @@ describe('the telemetry of the HTTP requests', () => {
     await collector.stop();
   });
 
+  /** The span of each request, apart from the ones of what it did. */
+  const requestSpans = () =>
+    collector.spans().filter((span) => span.attributes['http.request.method']);
+
   describe('with a collector', () => {
     let api: Running;
 
@@ -100,7 +104,7 @@ describe('the telemetry of the HTTP requests', () => {
       await collector.until(
         () =>
           collector.points('api.errors').length > 0 &&
-          collector.spans().length >= 2 &&
+          requestSpans().length >= 2 &&
           collector.logs().length >= 2,
       );
     }, 60_000);
@@ -132,7 +136,7 @@ describe('the telemetry of the HTTP requests', () => {
     });
 
     it('traces each request, except the health checks', () => {
-      const requests = collector.spans().filter((span) => span.attributes['http.request.method']);
+      const requests = requestSpans();
 
       expect(requests.map((span) => span.attributes['http.route']).sort()).toEqual([
         '/events',
@@ -143,7 +147,7 @@ describe('the telemetry of the HTTP requests', () => {
 
     it('writes one JSON line per request, tied to its trace', () => {
       const lines = api.lines().filter((line) => line.route === '/events');
-      const span = collector.spans().find((s) => s.attributes['http.route'] === '/events');
+      const span = requestSpans().find((s) => s.attributes['http.route'] === '/events');
 
       expect(lines).toHaveLength(1);
       expect(lines[0]).toMatchObject({
@@ -175,7 +179,7 @@ describe('the telemetry of the HTTP requests', () => {
     });
 
     it('sends the same lines to the collector, with the trace of the request', () => {
-      const span = collector.spans().find((s) => s.attributes['http.route'] === '/events');
+      const span = requestSpans().find((s) => s.attributes['http.route'] === '/events');
       const record = collector.logs().find((log) => log.traceId === span?.traceId);
 
       expect(record).toBeDefined();

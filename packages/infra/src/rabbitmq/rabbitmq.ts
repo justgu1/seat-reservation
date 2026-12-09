@@ -8,6 +8,7 @@ import {
   type RecoveringChannelModel,
 } from 'amqplib';
 import type { Log } from '../log';
+import { PUBLISHED_AT_HEADER, traceQueueWait } from './queue-wait';
 
 /** What to do with a delivery once handled: acknowledge it or give it back. */
 export type Settlement = 'ack' | 'requeue';
@@ -81,7 +82,9 @@ export class RabbitMq {
     const channel = this.publisher;
     if (!channel) return Promise.reject(new Error('RabbitMQ is unavailable'));
     return new Promise((resolve, reject) => {
-      channel.sendToQueue(queue, body, { ...options, persistent: true }, (error: unknown) => {
+      const headers = { ...(options.headers as object), [PUBLISHED_AT_HEADER]: Date.now() };
+      const sent = { ...options, headers, persistent: true };
+      channel.sendToQueue(queue, body, sent, (error: unknown) => {
         if (error) reject(error instanceof Error ? error : new Error('message not confirmed'));
         else resolve();
       });
@@ -151,10 +154,10 @@ export class RabbitMq {
     message: ConsumeMessage,
     channel: Pick<ConfirmChannel, 'ack' | 'nack'>,
   ): Promise<void> {
-    const settlement = await handler({
-      body: message.content,
-      headers: message.properties.headers ?? {},
-    }).catch((error: unknown) => {
+    const headers = message.properties.headers ?? {};
+    // A redelivery was not waiting all along: it had been taken and given back.
+    if (!message.fields.redelivered) traceQueueWait(headers);
+    const settlement = await handler({ body: message.content, headers }).catch((error: unknown) => {
       this.log('error', 'delivery handler failed', { error: String(error) });
       return 'requeue' as const;
     });

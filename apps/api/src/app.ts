@@ -19,11 +19,14 @@ import {
   type ApiConfig,
   createMongoAdapters,
   createMongoClient,
+  logWith,
   type MongoAdapters,
+  reservationTelemetry,
 } from '@seat/infra';
 import type { NextFunction, Request, Response } from 'express';
 import { MongoClient } from 'mongodb';
 import { JsonLogger } from './logging/json-logger';
+import { logger } from './logging/logger';
 import { requestLog } from './logging/request-log';
 import { ErrorFilter } from './http/error.filter';
 import { EventsController } from './events/events.controller';
@@ -64,7 +67,11 @@ export class ApiModule implements OnApplicationShutdown {
         {
           provide: CreateReservation,
           useFactory: (a: MongoAdapters) =>
-            new CreateReservation({ ...a, holdTtlSeconds: config.holdTtlSeconds }),
+            new CreateReservation({
+              ...a,
+              holdTtlSeconds: config.holdTtlSeconds,
+              observer: reservationTelemetry(logWith(logger)),
+            }),
           inject: [ADAPTERS],
         },
         {
