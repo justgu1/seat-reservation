@@ -5,6 +5,8 @@ import { loadApiConfig } from '@seat/infra';
 import { createApiApp } from './app';
 
 const IDLE_SWEEP_DELAY_MS = 1000;
+// Under compose's `stop_grace_period` (15 s): past it the container would be killed, with no flush.
+const SHUTDOWN_DEADLINE_MS = 12_000;
 
 async function main(): Promise<void> {
   const config = loadApiConfig(process.env);
@@ -20,6 +22,13 @@ async function main(): Promise<void> {
   const shutdown = () => {
     // Not at once: the balancer keeps idle connections pooled and may be writing a request onto
     // one; for a moment they are answered `Connection: close` and leave on their own.
+    const deadline = setTimeout(() => {
+      process.stderr.write('shutdown deadline reached: requests still in flight\n');
+      telemetry
+        .shutdown(1000)
+        .catch(() => undefined)
+        .finally(() => process.exit(1));
+    }, SHUTDOWN_DEADLINE_MS);
     let sweep: NodeJS.Timeout | undefined;
     const sweepStart = setTimeout(() => {
       sweep = setInterval(() => {
@@ -36,6 +45,7 @@ async function main(): Promise<void> {
       .catch(() => undefined)
       .finally(() => {
         clearTimeout(sweepStart);
+        clearTimeout(deadline);
         clearInterval(sweep);
         process.exit();
       });

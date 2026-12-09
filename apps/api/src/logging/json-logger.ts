@@ -19,6 +19,7 @@ export class JsonLogger implements LoggerService {
   }
 
   private text(message: unknown): string {
-    return typeof message === 'string' ? message : JSON.stringify(message);
+    if (typeof message === 'string') return message;
+    return message instanceof Error ? (message.stack ?? message.message) : JSON.stringify(message);
   }
 }
