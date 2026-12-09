@@ -51,7 +51,7 @@ export class PaymentConsumer {
     if (result === 'APPROVAL_DISCARDED') {
       this.log('warn', 'approval discarded', {
         reservationId,
-        reason: 'reservation already ended',
+        reason: 'reservation already cancelled',
       });
     }
     this.log('info', 'payment processed', { reservationId, result });

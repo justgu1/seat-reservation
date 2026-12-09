@@ -10,7 +10,8 @@ import type { PaymentGateway } from '../ports/payment-gateway';
 /**
  * What became of the reservation: `IGNORED` when it was not PENDING or someone else got there
  * first; `APPROVAL_DISCARDED` when the gateway approved but the reservation had ended meanwhile
- * (a real gateway would need a refund); `TRANSIENT_FAILURE` when the gateway could not answer (or failed unexpectedly) and nothing
+ * (a real gateway would need a refund). A repeated approval of a reservation already CONFIRMED is
+ * plain `IGNORED`; `TRANSIENT_FAILURE` when the gateway could not answer (or failed unexpectedly) and nothing
  * changed. Storage errors are not that: they propagate.
  */
 export type PaymentResult =
@@ -39,7 +40,11 @@ export class ProcessPayment {
     const outcome = await gateway.charge(reservationId).catch(() => null);
     if (outcome === null) return 'TRANSIENT_FAILURE';
     const result = await this.settle(reservationId, resolutionOf(outcome));
-    return result === 'IGNORED' && outcome === 'APPROVED' ? 'APPROVAL_DISCARDED' : result;
+    if (result !== 'IGNORED' || outcome !== 'APPROVED') return result;
+    // Only an approval that lost to a cancellation is discarded; a repeated one is just ignored.
+    return (await reservations.findById(reservationId))?.status === 'CANCELLED'
+      ? 'APPROVAL_DISCARDED'
+      : result;
   }
 
   /** Gives up after the last retry: cancels a still PENDING reservation and frees its seats. */
