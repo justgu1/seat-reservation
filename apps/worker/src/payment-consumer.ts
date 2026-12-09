@@ -28,7 +28,7 @@ export class PaymentConsumer {
   constructor(
     private readonly processPayment: ProcessPayment,
     private readonly router: PaymentRouter,
-    private readonly retries: number,
+    private readonly retryDelaysMs: readonly number[],
     private readonly log: Log,
   ) {}
 
@@ -48,23 +48,28 @@ export class PaymentConsumer {
   private async process(message: PaymentMessage, delivery: Delivery): Promise<void> {
     const { reservationId } = message;
     const result = await this.processPayment.execute(reservationId);
+    if (result === 'RETRIES_EXHAUSTED') {
+      await this.sendToDlqAfterRedelivery(message, delivery);
+      return;
+    }
     if (result === 'APPROVAL_DISCARDED') {
       this.log('warn', 'approval discarded', {
         reservationId,
         reason: 'reservation already cancelled',
       });
     }
-    if (result !== 'TRANSIENT_FAILURE')
+    if (result === 'TRANSIENT_FAILURE') await this.retryOrGiveUp(message, delivery);
+    else if (result !== 'APPROVAL_DISCARDED')
       this.log('info', 'payment processed', { reservationId, result });
-    else await this.retryOrGiveUp(message, delivery);
   }
 
   private async retryOrGiveUp({ reservationId }: PaymentMessage, delivery: Delivery) {
     const attempt = attemptOf(delivery);
     const next = attempt + 1;
-    if (attempt < this.retries) {
+    const delay = this.retryDelaysMs[attempt];
+    if (delay !== undefined) {
       const options = this.options(delivery, next);
-      await this.router.publish(retryQueue(next), delivery.body, options);
+      await this.router.publish(retryQueue(next, delay), delivery.body, options);
       this.log('warn', 'payment will be retried', { reservationId, retry: next });
       return;
     }
@@ -72,6 +77,16 @@ export class PaymentConsumer {
     const result = await this.processPayment.giveUp(reservationId);
     // Already ended (confirmed, or expired): nothing failed, so nothing for the DLQ.
     if (result !== 'CANCELLED') return;
+    await this.router.publish(PAYMENT_DLQ, delivery.body, this.options(delivery));
+    this.log('error', 'payment retries exhausted', { reservationId });
+  }
+
+  /**
+   * The last retry cancelled the reservation, but the DLQ publish failed and the message came
+   * back: the reservation is already cancelled, so only the DLQ copy is missing.
+   */
+  private async sendToDlqAfterRedelivery({ reservationId }: PaymentMessage, delivery: Delivery) {
+    if (attemptOf(delivery) < this.retryDelaysMs.length) return;
     await this.router.publish(PAYMENT_DLQ, delivery.body, this.options(delivery));
     this.log('error', 'payment retries exhausted', { reservationId });
   }

@@ -77,13 +77,11 @@ export async function startWorker(
   const processPayment = new ProcessPayment({
     ...adapters,
     gateway: gateway ?? new SimulatedPaymentGateway(config.payment),
+    onGatewayError: (error) => {
+      log('error', 'payment gateway failed', { error: String(error) });
+    },
   });
-  const consumer = new PaymentConsumer(
-    processPayment,
-    rabbit,
-    config.payment.retryDelaysMs.length,
-    log,
-  );
+  const consumer = new PaymentConsumer(processPayment, rabbit, config.payment.retryDelaysMs, log);
   const relayLoop = buildRelayLoop(config, adapters, rabbit, log);
   const expirationLoop = buildExpirationLoop(config, adapters, log);
 
@@ -93,8 +91,8 @@ export async function startWorker(
   const stop = async () => {
     health.close();
     await Promise.allSettled([relayLoop.stop(), expirationLoop.stop()]);
-    await rabbit.stop();
-    await mongo.close();
+    // Whatever the broker does, MongoDB is closed once the work in flight is done.
+    await rabbit.stop().finally(() => mongo.close());
   };
 
   try {
@@ -103,7 +101,8 @@ export async function startWorker(
     relayLoop.start();
     expirationLoop.start();
   } catch (error) {
-    await stop();
+    // The failure to start is the one worth reporting, not one of the cleanup.
+    await stop().catch(() => undefined);
     throw error;
   }
   log('info', 'worker started');

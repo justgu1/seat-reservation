@@ -31,7 +31,7 @@ Por variável de ambiente, validada na subida: um processo com configuração in
 | `PAYMENT_MIN_LATENCY_MS`, `PAYMENT_MAX_LATENCY_MS` | `200`, `1500` | latência do gateway de pagamento simulado |
 | `PAYMENT_DECLINE_RATE` | `0.2` | taxa de recusa |
 | `PAYMENT_TRANSIENT_ERROR_RATE` | `0` | taxa de falha temporária, que aciona o retry |
-| `PAYMENT_RETRY_DELAYS_MS` | `1000,5000,15000` | espera antes de cada retry; uma fila `payment.retry.<n>` por valor (mudar os valores exige recriar essas filas; veja abaixo) |
+| `PAYMENT_RETRY_DELAYS_MS` | `1000,5000,15000` | espera antes de cada retry; uma fila `payment.retry.<n>.<delay>` por valor (veja abaixo) |
 | `HOLD_TTL_SECONDS` | `120` | prazo máximo de uma reserva PENDING, contado do `createdAt`; vencida, vira CANCELLED (`HOLD_EXPIRED`) |
 | `EXPIRATION_INTERVAL_MS` | `5000` | intervalo da varredura de expiração, em cada worker |
 | `IDEMPOTENCY_TTL_SECONDS` | `86400` | validade da Idempotency Key |
@@ -41,17 +41,7 @@ Quem sobe a stack pode alterá-las: `PAYMENT_DECLINE_RATE=0.5 docker compose up 
 
 #### Mudar `PAYMENT_RETRY_DELAYS_MS`
 
-O worker declara as filas na subida, e cada `payment.retry.<n>` guarda o seu delay como TTL. As filas ficam no volume do RabbitMQ e não são recriadas sozinhas: com um delay diferente do que já existe, o RabbitMQ recusa a declaração (`PRECONDITION_FAILED`) e o worker não fica ready. Só acrescentar degraus não exige nada.
-
-Para aplicar novos delays, apague as filas de retry e suba a stack de novo:
-
-```bash
-docker compose stop worker
-for n in 1 2 3; do docker compose exec rabbitmq rabbitmqctl delete_queue payment.retry.$n; done   # um por degrau antigo
-PAYMENT_RETRY_DELAYS_MS=2000,10000,30000 docker compose up -d --scale worker=2
-```
-
-Mensagens que esperavam nessas filas se perdem: as reservas ficam PENDING até a Hold expiration cancelá-las. Em desenvolvimento, `docker compose down -v` também resolve, mas apaga todos os dados.
+O delay é o TTL da fila, que o RabbitMQ não deixa mudar, então o nome da fila o carrega (`payment.retry.<n>.<delay>`). Com valores novos o worker declara filas novas e não precisa de nenhum passo manual; as filas antigas continuam entregando de volta à `payment` o que já estava nelas e depois ficam vazias, e podem ser apagadas quando quiser.
 
 ## Como testar
 
