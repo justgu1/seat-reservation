@@ -13,6 +13,7 @@ import { ValidationError } from './validation';
 const STATUS_OF_CODE: Record<string, number> = {
   VALIDATION_ERROR: 400,
   NOT_FOUND: 404,
+  SEAT_UNAVAILABLE: 409,
   VERSION_MISMATCH: 412,
   PRECONDITION_REQUIRED: 428,
 };

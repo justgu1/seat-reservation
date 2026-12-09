@@ -1,4 +1,5 @@
-export type DomainErrorCode = 'NOT_FOUND' | 'VERSION_MISMATCH';
+export type DomainErrorCode =
+  'NOT_FOUND' | 'VALIDATION_ERROR' | 'VERSION_MISMATCH' | 'SEAT_UNAVAILABLE';
 
 /** A domain error carries only a code; the HTTP adapter decides what it means on the wire. */
 export class DomainError extends Error {

@@ -17,3 +17,20 @@ export type { SeatRepository } from './events/ports/seat-repository';
 export { DomainError, type DomainErrorCode } from './shared/errors';
 export type { IdGenerator } from './shared/id-generator';
 export type { UnitOfWork } from './shared/unit-of-work';
+export {
+  CreateReservation,
+  type CreateReservationDeps,
+} from './reservations/application/create-reservation';
+export { GetReservation } from './reservations/application/get-reservation';
+export type { ReservationView } from './reservations/application/views';
+export { MAX_SEATS_PER_RESERVATION } from './reservations/domain/reservation';
+export type {
+  CancellationReason,
+  Reservation,
+  ReservationCreated,
+  ReservationRequest,
+  ReservationStatus,
+} from './reservations/domain/reservation';
+export type { OutboxRepository } from './reservations/ports/outbox-repository';
+export type { ReservationRepository } from './reservations/ports/reservation-repository';
+export type { Clock } from './shared/clock';

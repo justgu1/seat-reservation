@@ -7,7 +7,11 @@ describe('health without MongoDB', () => {
   const http = () => request(app.getHttpServer() as Parameters<typeof request>[0]);
 
   beforeAll(async () => {
-    app = await createApiApp({ mongodbUri: 'mongodb://127.0.0.1:1/seat_reservation', port: 0 });
+    app = await createApiApp({
+      mongodbUri: 'mongodb://127.0.0.1:1/seat_reservation',
+      port: 0,
+      holdTtlSeconds: 120,
+    });
     await app.init();
   });
 

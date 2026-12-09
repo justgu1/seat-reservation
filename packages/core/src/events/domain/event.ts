@@ -69,3 +69,13 @@ export function countersOfNewEvent({ rows, seatsPerRow }: EventDraft): SeatCount
   const total = rows * seatsPerRow;
   return { total, available: total, held: 0, sold: 0 };
 }
+
+const SEAT_ID = /^(?<row>[A-Z])(?<number>[1-9]\d*)$/;
+
+/** Whether the event has a seat with this id, deduced from its dimensions. */
+export function eventHasSeat({ rows, seatsPerRow }: Event, seatId: string): boolean {
+  const parts = SEAT_ID.exec(seatId)?.groups;
+  if (!parts) return false;
+  const row = String(parts.row).charCodeAt(0) - 'A'.charCodeAt(0);
+  return row < rows && Number(parts.number) <= seatsPerRow;
+}

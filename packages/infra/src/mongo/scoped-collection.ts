@@ -43,6 +43,14 @@ export class ScopedCollection<T extends Document> {
     await this.collection.insertMany(docs, { session: requireTransaction() });
   }
 
+  /** How many documents changed, in one atomic step per document. */
+  async updateMany(filter: Filter<T>, update: UpdateFilter<T>): Promise<number> {
+    const result = await this.collection.updateMany(filter, update, {
+      session: requireTransaction(),
+    });
+    return result.modifiedCount;
+  }
+
   /** Atomic conditional update of one document: the updated one, or `null` if none matched. */
   findOneAndUpdate(filter: Filter<T>, update: UpdateFilter<T>): Promise<WithId<T> | null> {
     return this.collection.findOneAndUpdate(filter, update, {

@@ -7,7 +7,14 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { APP_FILTER, NestFactory } from '@nestjs/core';
-import { CreateEvent, GetEvent, ListSeats, UpdateEvent } from '@seat/core';
+import {
+  CreateEvent,
+  CreateReservation,
+  GetEvent,
+  GetReservation,
+  ListSeats,
+  UpdateEvent,
+} from '@seat/core';
 import {
   type ApiConfig,
   createMongoAdapters,
@@ -18,6 +25,7 @@ import { MongoClient } from 'mongodb';
 import { JsonLogger } from './logging/json-logger';
 import { ErrorFilter } from './http/error.filter';
 import { EventsController } from './events/events.controller';
+import { ReservationsController } from './reservations/reservations.controller';
 import { HealthController } from './health/health.controller';
 
 const ADAPTERS = Symbol('ADAPTERS');
@@ -29,7 +37,7 @@ export class ApiModule implements OnApplicationShutdown {
   static forRoot(config: ApiConfig): DynamicModule {
     return {
       module: ApiModule,
-      controllers: [HealthController, EventsController],
+      controllers: [HealthController, EventsController, ReservationsController],
       providers: [
         { provide: MongoClient, useFactory: () => createMongoClient(config.mongodbUri) },
         { provide: ADAPTERS, useFactory: createMongoAdapters, inject: [MongoClient] },
@@ -47,6 +55,17 @@ export class ApiModule implements OnApplicationShutdown {
         {
           provide: UpdateEvent,
           useFactory: (a: MongoAdapters) => new UpdateEvent(a.unitOfWork, a.events, a.seats),
+          inject: [ADAPTERS],
+        },
+        {
+          provide: CreateReservation,
+          useFactory: (a: MongoAdapters) =>
+            new CreateReservation({ ...a, holdTtlSeconds: config.holdTtlSeconds }),
+          inject: [ADAPTERS],
+        },
+        {
+          provide: GetReservation,
+          useFactory: (a: MongoAdapters) => new GetReservation(a.reservations),
           inject: [ADAPTERS],
         },
         {

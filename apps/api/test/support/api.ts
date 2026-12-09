@@ -22,7 +22,7 @@ export async function startApi(): Promise<TestApi> {
   const mongo = await startMongo();
   migrate(mongoUri(mongo));
   const client = createMongoClient(mongoUri(mongo));
-  const app = await createApiApp({ mongodbUri: mongoUri(mongo), port: 0 });
+  const app = await createApiApp({ mongodbUri: mongoUri(mongo), port: 0, holdTtlSeconds: 120 });
   await app.init();
   const server = app.getHttpServer() as Parameters<typeof request>[0];
   return {

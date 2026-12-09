@@ -8,11 +8,13 @@ const mongoEnv = z.object({ MONGODB_URI: mongoUri });
 
 const apiEnv = mongoEnv.extend({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  HOLD_TTL_SECONDS: z.coerce.number().int().min(1).default(120),
 });
 
 export interface ApiConfig {
   mongodbUri: string;
   port: number;
+  holdTtlSeconds: number;
 }
 
 function parseEnv<T>(schema: z.ZodType<T>, env: NodeJS.ProcessEnv): T {
@@ -28,8 +30,8 @@ export function loadMongoUri(env: NodeJS.ProcessEnv): string {
 }
 
 export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
-  const { MONGODB_URI, PORT } = parseEnv(apiEnv, env);
-  return { mongodbUri: MONGODB_URI, port: PORT };
+  const { MONGODB_URI, PORT, HOLD_TTL_SECONDS } = parseEnv(apiEnv, env);
+  return { mongodbUri: MONGODB_URI, port: PORT, holdTtlSeconds: HOLD_TTL_SECONDS };
 }
 
 const seedEnv = mongoEnv.extend({ SEED_ENABLED: z.stringbool().default(true) });

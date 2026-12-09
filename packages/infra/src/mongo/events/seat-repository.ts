@@ -29,6 +29,19 @@ export class MongoSeatRepository implements SeatRepository {
     );
   }
 
+  async hold(eventId: string, seatIds: string[], reservationId: string): Promise<string[]> {
+    const of = { eventId: toUuid(eventId), seatId: { $in: seatIds } };
+    const heldNow = await this.seats.updateMany(
+      { ...of, status: 'AVAILABLE' },
+      { $set: { status: 'HELD', reservationId: toUuid(reservationId) } },
+    );
+    if (heldNow === seatIds.length) return [];
+    // The transaction reads its own writes: what carries this reservation is what was held.
+    const mine = await this.seats.find({ ...of, reservationId: toUuid(reservationId) }).toArray();
+    const held = new Set(mine.map((seat) => seat.seatId));
+    return seatIds.filter((seatId) => !held.has(seatId));
+  }
+
   async countersOf(eventId: string): Promise<SeatCounters> {
     const groups = await this.seats.aggregate<{ _id: SeatStatus; count: number }>([
       { $match: { eventId: toUuid(eventId) } },
