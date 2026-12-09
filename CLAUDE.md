@@ -15,8 +15,8 @@ Contexto único: `GLOSSARY.md` na raiz e ADRs em `docs/adr/`. Specs em `docs/spe
 ## Estrutura
 
 - `packages/core/src/<módulo>/{domain,application,ports}`: modelos e regras, casos de uso (com os modelos de leitura) e portas. O que é de vários módulos fica em `shared/`.
-- `packages/infra/src`: `config/`, `mongo/` (cliente, UnitOfWork, `ScopedCollection`; repositórios em `mongo/<módulo>/`) e `seed/`.
-- `apps/api/src`: uma pasta por módulo (`events/`: controller e schemas Zod), `health/`, `http/` (filtro de erros, validação) e `logging/`. Os testes espelham as pastas.
+- `packages/infra/src`: `config/`, `mongo/` (cliente, UnitOfWork, `ScopedCollection`; repositórios em `mongo/<módulo>/`), `telemetry/` e `seed/`. A telemetria sai pelo subcaminho `@seat/infra/telemetry`, não pelo índice: o SDK tem de iniciar antes de qualquer `import` que carregue `http`, `express` ou `pino`, e o `main.ts` o importa primeiro.
+- `apps/api/src`: uma pasta por módulo (`events/`: controller e schemas Zod), `health/`, `http/` (filtro de erros, validação) e `logging/` (pino e a linha por requisição). Os testes espelham as pastas.
 
 ## Convenções
 

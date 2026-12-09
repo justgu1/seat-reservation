@@ -1,26 +1,25 @@
 import type { LoggerService } from '@nestjs/common';
+import { logger } from './logger';
 
-type Level = 'error' | 'warn' | 'info';
-
-/** One JSON object per line on stdout, for Loki. `trace_id` and `span_id` come with OpenTelemetry. */
+/** Nest's own logs (and the ones of `Logger`) through the same pino logger as the rest. */
 export class JsonLogger implements LoggerService {
   log(message: unknown, context?: string): void {
-    this.write('info', message, context);
+    logger.info({ context }, this.text(message));
   }
 
   warn(message: unknown, context?: string): void {
-    this.write('warn', message, context);
+    logger.warn({ context }, this.text(message));
   }
 
   error(message: unknown, ...rest: unknown[]): void {
+    // Nest's order is (message, stack?, context?): a lone string is the context.
     const context = typeof rest.at(-1) === 'string' ? (rest.at(-1) as string) : undefined;
-    this.write('error', message, context);
+    const stack = rest.length > 1 && typeof rest[0] === 'string' ? rest[0] : undefined;
+    logger.error({ context, stack }, this.text(message));
   }
 
-  private write(level: Level, message: unknown, context?: string): void {
-    const text = typeof message === 'string' ? message : JSON.stringify(message);
-    process.stdout.write(
-      `${JSON.stringify({ time: new Date().toISOString(), level, context, message: text })}\n`,
-    );
+  private text(message: unknown): string {
+    if (typeof message === 'string') return message;
+    return message instanceof Error ? (message.stack ?? message.message) : JSON.stringify(message);
   }
 }

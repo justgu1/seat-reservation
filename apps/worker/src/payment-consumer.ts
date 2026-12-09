@@ -35,7 +35,7 @@ export class PaymentConsumer {
   readonly handle = async (delivery: Delivery): Promise<Settlement> => {
     const message = this.parse(delivery.body);
     try {
-      if (!message) await this.router.publish(PAYMENT_DLQ, delivery.body, this.options(delivery));
+      if (!message) await this.sendToDlq(delivery, 'malformed');
       else await this.process(message, delivery);
       return 'ack';
     } catch (error) {
@@ -77,8 +77,17 @@ export class PaymentConsumer {
     const result = await this.processPayment.giveUp(reservationId);
     // Already ended (confirmed, or expired): nothing failed, so nothing for the DLQ.
     if (result !== 'CANCELLED') return;
-    await this.router.publish(PAYMENT_DLQ, delivery.body, this.options(delivery));
+    await this.sendToDlq(delivery, 'retries-exhausted');
     this.log('error', 'payment retries exhausted', { reservationId });
+  }
+
+  /** The reason travels with the copy, so the DLQ can be read without correlating logs. */
+  private async sendToDlq(delivery: Delivery, reason: string): Promise<void> {
+    await this.router.publish(
+      PAYMENT_DLQ,
+      delivery.body,
+      this.options(delivery, attemptOf(delivery), reason),
+    );
   }
 
   /**
@@ -86,19 +95,32 @@ export class PaymentConsumer {
    * back: the reservation is already cancelled, so only the DLQ copy is missing.
    */
   private async sendToDlqAfterRedelivery({ reservationId }: PaymentMessage, delivery: Delivery) {
-    if (attemptOf(delivery) < this.retryDelaysMs.length) return;
-    await this.router.publish(PAYMENT_DLQ, delivery.body, this.options(delivery));
+    const attempt = attemptOf(delivery);
+    if (attempt < this.retryDelaysMs.length) {
+      // Not the last attempt, so it is not this delivery that exhausted the retries (a chain made
+      // for longer delays, or a copy of one already given up): nothing to add to the DLQ.
+      this.log('warn', 'payment of a cancelled reservation ignored', { reservationId, attempt });
+      return;
+    }
+    // At-least-once, like the rest of the queue: if the ack of an earlier copy was lost, this is a
+    // second copy of the same message in the DLQ. Whoever reads the DLQ must tolerate that.
+    await this.sendToDlq(delivery, 'retries-exhausted');
     this.log('error', 'payment retries exhausted', { reservationId });
   }
 
   /** Keeps the trace context and the attempt; the broker's own `x-death` would only pile up. */
-  private options({ headers }: Delivery, attempt = attemptOf({ headers })): Options.Publish {
+  private options(
+    { headers }: Delivery,
+    attempt = attemptOf({ headers }),
+    dlqReason?: string,
+  ): Options.Publish {
     const { traceparent } = headers;
     return {
       contentType: 'application/json',
       headers: {
         ...(typeof traceparent === 'string' ? { traceparent } : {}),
         [ATTEMPT_HEADER]: attempt,
+        ...(dlqReason ? { 'x-dlq-reason': dlqReason } : {}),
       },
     };
   }

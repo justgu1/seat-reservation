@@ -140,5 +140,6 @@ describe('SIGTERM on the API process', () => {
     await inFlight;
     await api.exited;
     expect(answer).toMatch(/^HTTP\/1\.1 503/);
+    expect(answer).toMatch(/connection: close/i);
   }, 30_000);
 });
