@@ -1,5 +1,6 @@
 import { requireEvent } from './require-event';
-import type { EventRepository, SeatRepository } from './ports';
+import type { EventRepository } from '../ports/event-repository';
+import type { SeatRepository } from '../ports/seat-repository';
 import type { SeatView } from './views';
 
 export class ListSeats {

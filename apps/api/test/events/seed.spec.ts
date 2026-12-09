@@ -1,11 +1,11 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { DEMO_EVENT_ID } from '@seat/infra';
-import { mongoUri } from './support/mongo';
-import { startApi, type TestApi } from './support/api';
+import { mongoUri } from '../support/mongo';
+import { startApi, type TestApi } from '../support/api';
 
 // Runs the compiled seed, as the `migrate` service does; `npm test` builds it first.
-const SEED = join(__dirname, '../../../packages/infra/dist/seed.js');
+const SEED = join(__dirname, '../../../../packages/infra/dist/seed/seed.js');
 
 describe('the demonstration event', () => {
   let api: TestApi;

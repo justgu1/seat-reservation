@@ -1,7 +1,7 @@
 import type { Event, EventRepository } from '@seat/core';
 import type { Db, UUID } from 'mongodb';
-import { parseUuid, toUuid } from './ids';
-import { ScopedCollection } from './scoped-collection';
+import { parseUuid, toUuid } from '../ids';
+import { ScopedCollection } from '../scoped-collection';
 
 interface EventDocument {
   _id: UUID;

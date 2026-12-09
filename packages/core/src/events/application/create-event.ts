@@ -1,5 +1,8 @@
-import { buildSeats, countersOfNewEvent, type EventDraft, newEvent } from './event';
-import type { EventRepository, IdGenerator, SeatRepository, UnitOfWork } from './ports';
+import { buildSeats, countersOfNewEvent, type EventDraft, newEvent } from '../domain/event';
+import type { IdGenerator } from '../../shared/id-generator';
+import type { UnitOfWork } from '../../shared/unit-of-work';
+import type { EventRepository } from '../ports/event-repository';
+import type { SeatRepository } from '../ports/seat-repository';
 import { type EventView, toEventView } from './views';
 
 export class CreateEvent {

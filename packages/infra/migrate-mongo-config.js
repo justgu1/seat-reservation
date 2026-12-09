@@ -1,5 +1,5 @@
 const { join } = require('node:path');
-const { loadMongoUri } = require('./dist/config');
+const { loadMongoUri } = require('./dist/config/config');
 
 const url = loadMongoUri(process.env);
 

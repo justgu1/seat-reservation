@@ -1,6 +1,6 @@
-import { DomainError } from '../errors';
-import type { Event } from './event';
-import type { EventRepository } from './ports';
+import { DomainError } from '../../shared/errors';
+import type { Event } from '../domain/event';
+import type { EventRepository } from '../ports/event-repository';
 
 /** Shared by the queries: an event that is not there, whatever the id looked like. */
 export async function requireEvent(events: EventRepository, id: string): Promise<Event> {

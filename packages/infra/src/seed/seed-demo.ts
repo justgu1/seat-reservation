@@ -1,6 +1,6 @@
 import { CreateEvent } from '@seat/core';
 import type { MongoClient } from 'mongodb';
-import { createMongoAdapters } from './mongo/adapters';
+import { createMongoAdapters } from '../mongo/adapters';
 
 /** Fixed, so that running the seed again finds the event it already made. */
 export const DEMO_EVENT_ID = '019b0000-0000-7000-8000-00000000d3a0';

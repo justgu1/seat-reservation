@@ -42,7 +42,7 @@ services:
       - -c
       - >-
         node_modules/.bin/migrate-mongo up -f packages/infra/migrate-mongo-config.js
-        && node packages/infra/dist/seed.js
+        && node packages/infra/dist/seed/seed.js
     depends_on:
       mongo:
         condition: service_healthy

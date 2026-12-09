@@ -1,4 +1,4 @@
-import type { Event, SeatCounters, SeatStatus } from './event';
+import type { Event, SeatCounters, SeatStatus } from '../domain/event';
 
 export interface EventView {
   id: string;

@@ -15,10 +15,10 @@ import {
   type MongoAdapters,
 } from '@seat/infra';
 import { MongoClient } from 'mongodb';
-import { JsonLogger } from './json-logger';
-import { ErrorFilter } from './error.filter';
-import { EventsController } from './events.controller';
-import { HealthController } from './health.controller';
+import { JsonLogger } from './logging/json-logger';
+import { ErrorFilter } from './http/error.filter';
+import { EventsController } from './events/events.controller';
+import { HealthController } from './health/health.controller';
 
 const ADAPTERS = Symbol('ADAPTERS');
 

@@ -1,4 +1,9 @@
-import { buildSeats, countersOfNewEvent, INITIAL_VERSION, newEvent } from '../src/events/event';
+import {
+  buildSeats,
+  countersOfNewEvent,
+  INITIAL_VERSION,
+  newEvent,
+} from '../../src/events/domain/event';
 
 const EVENT_ID = '019b0000-0000-7000-8000-000000000001';
 

@@ -1,5 +1,5 @@
-import { loadSeedConfig } from './config';
-import { createMongoClient } from './mongo/client';
+import { loadSeedConfig } from '../config/config';
+import { createMongoClient } from '../mongo/client';
 import { seedDemoEvent } from './seed-demo';
 
 /** Entry point of the `migrate` service, after the migrations (ADR 0011). */

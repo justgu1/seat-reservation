@@ -12,6 +12,12 @@ Issues no GitHub (`justgu1/seat-reservation`), no Project "Seat Reservation" (#1
 
 Contexto único: `GLOSSARY.md` na raiz e ADRs em `docs/adr/`. Specs em `docs/specs/`.
 
+## Estrutura
+
+- `packages/core/src/<módulo>/{domain,application,ports}`: modelos e regras, casos de uso (com os modelos de leitura) e portas. O que é de vários módulos fica em `shared/`.
+- `packages/infra/src`: `config/`, `mongo/` (cliente, UnitOfWork, `ScopedCollection`; repositórios em `mongo/<módulo>/`) e `seed/`.
+- `apps/api/src`: uma pasta por módulo (`events/`: controller e schemas Zod), `health/`, `http/` (filtro de erros, validação) e `logging/`. Os testes espelham as pastas.
+
 ## Convenções
 
 - Docs em pt-BR; código e termos do domínio em inglês, iguais ao contrato e ao `GLOSSARY.md`.

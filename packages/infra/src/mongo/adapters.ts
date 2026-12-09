@@ -1,8 +1,8 @@
 import type { EventRepository, IdGenerator, SeatRepository, UnitOfWork } from '@seat/core';
 import type { MongoClient } from 'mongodb';
-import { MongoEventRepository } from './event-repository';
+import { MongoEventRepository } from './events/event-repository';
 import { UuidV7Generator } from './ids';
-import { MongoSeatRepository } from './seat-repository';
+import { MongoSeatRepository } from './events/seat-repository';
 import { MongoUnitOfWork } from './unit-of-work';
 
 export interface MongoAdapters {

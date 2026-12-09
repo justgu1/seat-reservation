@@ -1,7 +1,7 @@
 import type { Seat, SeatCounters, SeatRepository, SeatStatus } from '@seat/core';
 import type { Db, UUID } from 'mongodb';
-import { toUuid } from './ids';
-import { ScopedCollection } from './scoped-collection';
+import { toUuid } from '../ids';
+import { ScopedCollection } from '../scoped-collection';
 
 interface SeatDocument {
   eventId: UUID;

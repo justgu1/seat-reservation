@@ -1,7 +1,8 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
 import { CreateEvent, type EventView, GetEvent, ListSeats, type SeatView } from '@seat/core';
 import type { Response } from 'express';
-import { eventCreateSchema, parse } from './validation';
+import { parse } from '../http/validation';
+import { eventCreateSchema } from './event-schemas';
 
 interface EventBody {
   id: string;

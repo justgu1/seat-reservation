@@ -2,7 +2,7 @@ import { type Event } from '@seat/core';
 import { createMongoAdapters, createMongoClient, type MongoAdapters } from '@seat/infra';
 import type { MongoClient } from 'mongodb';
 import type { StartedMongoDBContainer } from '@testcontainers/mongodb';
-import { migrate, mongoUri, startMongo } from './support/mongo';
+import { migrate, mongoUri, startMongo } from '../support/mongo';
 
 describe('the event and its seats are written together or not at all', () => {
   let mongo: StartedMongoDBContainer;

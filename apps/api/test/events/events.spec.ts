@@ -1,6 +1,6 @@
 import { UUID } from 'mongodb';
 import type { Test } from 'supertest';
-import { startApi, type TestApi } from './support/api';
+import { startApi, type TestApi } from '../support/api';
 
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const valid = { name: 'Rock in Rio', startsAt: '2027-09-01T20:00:00Z', rows: 3, seatsPerRow: 4 };

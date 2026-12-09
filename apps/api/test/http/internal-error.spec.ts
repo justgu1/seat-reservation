@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { createApiApp } from '../src/app';
+import { createApiApp } from '../../src/app';
 
 describe('an unexpected failure', () => {
   let app: INestApplication;
