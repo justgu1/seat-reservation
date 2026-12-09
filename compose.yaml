@@ -9,6 +9,9 @@ x-app: &app
   environment:
     MONGODB_URI: mongodb://mongo:27017/seat_reservation?replicaSet=rs0
     SEED_ENABLED: ${SEED_ENABLED:-true}
+    # Also settable from the shell, not only from `.env`; the defaults match .env.example.
+    HOLD_TTL_SECONDS: ${HOLD_TTL_SECONDS:-120}
+    IDEMPOTENCY_TTL_SECONDS: ${IDEMPOTENCY_TTL_SECONDS:-86400}
 
 services:
   mongo:

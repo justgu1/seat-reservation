@@ -20,11 +20,15 @@ function toBody(view: ReservationView): ReservationBody {
   };
 }
 
-const TRACEPARENT = /^(?!ff)[0-9a-f]{2}-(?!0{32})[0-9a-f]{32}-(?!0{16})[0-9a-f]{16}-[0-9a-f]{2}$/;
+// Version 00 has exactly four fields; a later version may append more (W3C Trace Context).
+const TRACEPARENT =
+  /^(?<version>(?!ff)[0-9a-f]{2})-(?!0{32})[0-9a-f]{32}-(?!0{16})[0-9a-f]{16}-[0-9a-f]{2}(?<extra>-.*)?$/;
 
 /** Trace context is best-effort: a malformed header is dropped, never a reason to refuse. */
 function validTraceparent(header: string | undefined): string | null {
-  return header !== undefined && TRACEPARENT.test(header) ? header : null;
+  const groups = header === undefined ? undefined : TRACEPARENT.exec(header)?.groups;
+  if (!groups) return null;
+  return groups.version === '00' && groups.extra !== undefined ? null : (header ?? null);
 }
 
 @Controller()

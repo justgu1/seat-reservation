@@ -63,7 +63,10 @@ export class CreateReservation {
       throw new DomainError('IDEMPOTENCY_KEY_REUSED', 'Chave já usada em outro pedido');
     }
     const reservation = await this.deps.reservations.findById(stored.reservationId);
-    return reservation && toReservationView(reservation);
+    // Key and reservation commit together: a key without its reservation is damaged data, and
+    // saying "in progress" for it would make the client retry for the whole TTL.
+    if (!reservation) throw new Error(`Idempotency Key ${key} points to a missing reservation`);
+    return toReservationView(reservation);
   }
 
   private async requireKnownSeats(request: ReservationRequest): Promise<void> {
