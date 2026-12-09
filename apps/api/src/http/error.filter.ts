@@ -7,9 +7,15 @@ import {
 } from '@nestjs/common';
 import { DomainError } from '@seat/core';
 import type { Response } from 'express';
+import { PreconditionRequiredError } from './if-match';
 import { ValidationError } from './validation';
 
-const STATUS_OF_CODE: Record<string, number> = { VALIDATION_ERROR: 400, NOT_FOUND: 404 };
+const STATUS_OF_CODE: Record<string, number> = {
+  VALIDATION_ERROR: 400,
+  NOT_FOUND: 404,
+  VERSION_MISMATCH: 412,
+  PRECONDITION_REQUIRED: 428,
+};
 
 interface Failure {
   status: number;
@@ -24,7 +30,11 @@ function statusOf(error: unknown): number | undefined {
 }
 
 function translate(error: unknown): Failure | undefined {
-  if (error instanceof DomainError || error instanceof ValidationError) {
+  if (
+    error instanceof DomainError ||
+    error instanceof ValidationError ||
+    error instanceof PreconditionRequiredError
+  ) {
     return {
       status: STATUS_OF_CODE[error.code] ?? 500,
       body: { code: error.code, message: error.message },

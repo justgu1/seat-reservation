@@ -7,7 +7,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { APP_FILTER, NestFactory } from '@nestjs/core';
-import { CreateEvent, GetEvent, ListSeats } from '@seat/core';
+import { CreateEvent, GetEvent, ListSeats, UpdateEvent } from '@seat/core';
 import {
   type ApiConfig,
   createMongoAdapters,
@@ -42,6 +42,11 @@ export class ApiModule implements OnApplicationShutdown {
         {
           provide: GetEvent,
           useFactory: (a: MongoAdapters) => new GetEvent(a.events, a.seats),
+          inject: [ADAPTERS],
+        },
+        {
+          provide: UpdateEvent,
+          useFactory: (a: MongoAdapters) => new UpdateEvent(a.unitOfWork, a.events, a.seats),
           inject: [ADAPTERS],
         },
         {

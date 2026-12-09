@@ -1,8 +1,27 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
-import { CreateEvent, type EventView, GetEvent, ListSeats, type SeatView } from '@seat/core';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Res,
+} from '@nestjs/common';
+import {
+  CreateEvent,
+  type EventView,
+  GetEvent,
+  ListSeats,
+  type SeatView,
+  UpdateEvent,
+} from '@seat/core';
 import type { Response } from 'express';
+import { etagOf, parseIfMatch } from '../http/if-match';
 import { parse } from '../http/validation';
-import { eventCreateSchema } from './event-schemas';
+import { eventCreateSchema, eventPatchSchema } from './event-schemas';
 
 interface EventBody {
   id: string;
@@ -13,7 +32,7 @@ interface EventBody {
 }
 
 function toBody(view: EventView, res: Response): EventBody {
-  res.setHeader('ETag', `"${String(view.version)}"`);
+  res.setHeader('ETag', etagOf(view.version));
   return { ...view, startsAt: view.startsAt.toISOString() };
 }
 
@@ -23,6 +42,7 @@ export class EventsController {
     @Inject(CreateEvent) private readonly createEvent: CreateEvent,
     @Inject(GetEvent) private readonly getEvent: GetEvent,
     @Inject(ListSeats) private readonly listSeats: ListSeats,
+    @Inject(UpdateEvent) private readonly updateEvent: UpdateEvent,
   ) {}
 
   @Post()
@@ -34,6 +54,19 @@ export class EventsController {
   @Get(':id')
   async get(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     return toBody(await this.getEvent.execute(id), res);
+  }
+
+  /** Checks in order: 428 (no header), 400 (header, body), 404 and 412 (use case). */
+  @Patch(':id')
+  async update(
+    @Param('id') id: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const version = parseIfMatch(ifMatch);
+    const changes = parse(eventPatchSchema, body);
+    return toBody(await this.updateEvent.execute(id, version, changes), res);
   }
 
   @Get(':id/seats')

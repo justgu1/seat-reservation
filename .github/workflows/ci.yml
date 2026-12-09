@@ -33,6 +33,8 @@ jobs:
         run: |
           curl --fail --show-error --silent http://localhost:8080/health/live
           curl --fail --show-error --silent http://localhost:8080/health/ready
+      - name: k6 lost-update (edições concorrentes do Event)
+        run: docker run --rm --network host -v "$PWD/k6:/scripts:ro" grafana/k6:2.4.0 run /scripts/lost-update.js
       - name: Guarda os logs
         if: failure()
         run: docker compose logs --no-color > compose.log
