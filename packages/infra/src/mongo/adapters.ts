@@ -2,6 +2,7 @@ import type {
   Clock,
   EventRepository,
   IdGenerator,
+  IdempotencyKeyRepository,
   OutboxRepository,
   ReservationRepository,
   SeatRepository,
@@ -12,6 +13,7 @@ import { MongoEventRepository } from './events/event-repository';
 import { UuidV7Generator } from './ids';
 import { MongoSeatRepository } from './events/seat-repository';
 import { SystemClock } from './clock';
+import { MongoIdempotencyKeyRepository } from './reservations/idempotency-key-repository';
 import { MongoOutboxRepository } from './reservations/outbox-repository';
 import { MongoReservationRepository } from './reservations/reservation-repository';
 import { MongoUnitOfWork } from './unit-of-work';
@@ -21,6 +23,7 @@ export interface MongoAdapters {
   events: EventRepository;
   seats: SeatRepository;
   reservations: ReservationRepository;
+  idempotencyKeys: IdempotencyKeyRepository;
   outbox: OutboxRepository;
   ids: IdGenerator;
   clock: Clock;
@@ -33,6 +36,7 @@ export function createMongoAdapters(client: MongoClient): MongoAdapters {
     events: new MongoEventRepository(db),
     seats: new MongoSeatRepository(db),
     reservations: new MongoReservationRepository(db),
+    idempotencyKeys: new MongoIdempotencyKeyRepository(db),
     outbox: new MongoOutboxRepository(db),
     ids: new UuidV7Generator(),
     clock: new SystemClock(),

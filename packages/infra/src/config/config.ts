@@ -46,3 +46,13 @@ export function loadSeedConfig(env: NodeJS.ProcessEnv): SeedConfig {
   const { MONGODB_URI, SEED_ENABLED } = parseEnv(seedEnv, env);
   return { mongodbUri: MONGODB_URI, enabled: SEED_ENABLED };
 }
+
+const idempotencyEnv = z.object({
+  // Up to a year: the TTL index takes it in seconds, and a longer memory is hardly a "key".
+  IDEMPOTENCY_TTL_SECONDS: z.coerce.number().int().min(1).max(31_536_000).default(86_400),
+});
+
+/** Read by the migration that creates the TTL index of the Idempotency Keys. */
+export function loadIdempotencyTtlSeconds(env: NodeJS.ProcessEnv): number {
+  return parseEnv(idempotencyEnv, env).IDEMPOTENCY_TTL_SECONDS;
+}

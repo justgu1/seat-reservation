@@ -19,3 +19,5 @@ A Idempotency Key é um documento da coleção `idempotency_keys`, gravado na me
 ## Consequences
 
 A API não tem autenticação, então dois clientes que escolham a mesma chave colidem; a chave deve ser um identificador aleatório, como um UUID. Um teste de integração precisa confirmar como o MongoDB se comporta quando duas transações simultâneas inserem a mesma chave.
+
+**Confirmado por teste de integração** (`idempotency-key-adapter.spec.ts`, MongoDB 8.0): com a primeira transação ainda aberta, o insert da mesma chave em outra transação falha com `WriteConflict` (112), que vira `IDEMPOTENCY_KEY_IN_PROGRESS` sem nova tentativa; depois do commit, falha com chave duplicada (11000), e o reenvio é respondido como replay (ou `422`). A migration lê `IDEMPOTENCY_TTL_SECONDS` ao criar o índice TTL: mudar o valor exige recriar o índice.

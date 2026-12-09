@@ -34,7 +34,7 @@ export class ReservationsController {
     @Inject(GetReservation) private readonly getReservation: GetReservation,
   ) {}
 
-  /** Checks in order: format (400, key and body), then the use case: 404, 400, 409. */
+  /** Checks in order: format (400, key and body), then the use case: key, 404, 400, 409. */
   @Post('events/:eventId/reservations')
   @HttpCode(201)
   async create(
@@ -43,14 +43,13 @@ export class ReservationsController {
     @Headers('traceparent') traceparent: string | undefined,
     @Body() body: unknown,
   ) {
-    parse(idempotencyKeySchema, key);
+    const idempotencyKey = parse(idempotencyKeySchema, key);
     const { seatIds } = parse(reservationCreateSchema, body);
     return toBody(
-      await this.createReservation.execute({
-        eventId,
-        seatIds,
-        traceparent: validTraceparent(traceparent),
-      }),
+      await this.createReservation.execute(
+        { eventId, seatIds, traceparent: validTraceparent(traceparent) },
+        idempotencyKey,
+      ),
     );
   }
 
