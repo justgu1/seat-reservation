@@ -70,7 +70,7 @@ export function countersOfNewEvent({ rows, seatsPerRow }: EventDraft): SeatCount
   return { total, available: total, held: 0, sold: 0 };
 }
 
-const SEAT_ID = /^(?<row>[A-Z])(?<number>[1-9]\d*)$/;
+export const SEAT_ID = /^(?<row>[A-Z])(?<number>[1-9]\d*)$/;
 
 /** Whether the event has a seat with this id, deduced from its dimensions. */
 export function eventHasSeat({ rows, seatsPerRow }: Event, seatId: string): boolean {

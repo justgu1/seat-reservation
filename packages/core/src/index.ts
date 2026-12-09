@@ -3,7 +3,7 @@ export { GetEvent } from './events/application/get-event';
 export { UpdateEvent } from './events/application/update-event';
 export { ListSeats } from './events/application/list-seats';
 export type { EventView, SeatView } from './events/application/views';
-export { buildSeats } from './events/domain/event';
+export { buildSeats, SEAT_ID } from './events/domain/event';
 export type {
   Event,
   EventChanges,
