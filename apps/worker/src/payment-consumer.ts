@@ -47,10 +47,7 @@ export class PaymentConsumer {
 
   private async process(message: PaymentMessage, delivery: Delivery): Promise<void> {
     const { reservationId } = message;
-    const result = await this.processPayment.execute(reservationId).catch((error: unknown) => {
-      this.log('error', 'payment failed unexpectedly', { reservationId, error: String(error) });
-      return 'TRANSIENT_FAILURE' as const;
-    });
+    const result = await this.processPayment.execute(reservationId);
     this.log('info', 'payment processed', { reservationId, result });
     if (result === 'TRANSIENT_FAILURE') await this.retryOrGiveUp(message, delivery);
   }
@@ -64,9 +61,9 @@ export class PaymentConsumer {
       this.log('warn', 'payment will be retried', { reservationId, retry: next });
       return;
     }
-    // The DLQ first: a crash in between leaves a duplicate there, never a reservation without trace.
-    await this.router.publish(PAYMENT_DLQ, delivery.body, this.options(delivery));
+    // Cancel first, as it is idempotent: a failure after it cannot pile copies up in the DLQ.
     const result = await this.processPayment.giveUp(reservationId);
+    await this.router.publish(PAYMENT_DLQ, delivery.body, this.options(delivery));
     this.log('error', 'payment retries exhausted', { reservationId, result });
   }
 

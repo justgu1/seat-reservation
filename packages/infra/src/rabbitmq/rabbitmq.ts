@@ -105,6 +105,7 @@ export class RabbitMq {
 
   private async setup(model: ChannelModel): Promise<void> {
     const opened: Channel[] = [];
+    // Consumers of the previous connection died with it: only the ones of this attempt count.
     this.consumers = [];
     try {
       const channel = await model.createConfirmChannel();

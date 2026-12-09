@@ -4,12 +4,13 @@ import type { UnitOfWork } from '../../shared/unit-of-work';
 import type { ReservationRepository } from '../../reservations/ports/reservation-repository';
 import type { Resolution } from '../../reservations/domain/resolution';
 import { RETRIES_EXHAUSTED } from '../../reservations/domain/resolution';
-import { resolutionOf, TransientPaymentError } from '../domain/payment';
+import { resolutionOf } from '../domain/payment';
 import type { PaymentGateway } from '../ports/payment-gateway';
 
 /**
  * What became of the reservation: `IGNORED` when it was not PENDING or someone else got there
- * first; `TRANSIENT_FAILURE` when the gateway could not answer and nothing changed.
+ * first; `TRANSIENT_FAILURE` when the gateway could not answer (or failed unexpectedly) and nothing
+ * changed. Storage errors are not that: they propagate.
  */
 export type PaymentResult = 'CONFIRMED' | 'CANCELLED' | 'IGNORED' | 'TRANSIENT_FAILURE';
 
@@ -33,12 +34,9 @@ export class ProcessPayment {
     const reservation = await reservations.findById(reservationId);
     if (reservation?.status !== 'PENDING') return 'IGNORED';
 
-    try {
-      return await this.settle(reservationId, resolutionOf(await gateway.charge(reservationId)));
-    } catch (error) {
-      if (error instanceof TransientPaymentError) return 'TRANSIENT_FAILURE';
-      throw error;
-    }
+    const outcome = await gateway.charge(reservationId).catch(() => null);
+    if (outcome === null) return 'TRANSIENT_FAILURE';
+    return this.settle(reservationId, resolutionOf(outcome));
   }
 
   /** Gives up after the last retry: cancels a still PENDING reservation and frees its seats. */

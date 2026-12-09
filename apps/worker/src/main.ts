@@ -5,7 +5,15 @@ import { startWorker } from './worker';
 async function main(): Promise<void> {
   const worker = await startWorker(loadWorkerConfig(process.env), jsonLog);
   const shutdown = () => {
-    void worker.stop().then(() => process.exit(0));
+    worker
+      .stop()
+      .catch((error: unknown) => {
+        process.stderr.write(`shutdown failed: ${String(error)}\n`);
+        process.exitCode = 1;
+      })
+      .finally(() => {
+        process.exit();
+      });
   };
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
