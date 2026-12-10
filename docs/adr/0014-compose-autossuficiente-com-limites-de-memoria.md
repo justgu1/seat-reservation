@@ -27,6 +27,8 @@ Medidos com os cenários e o `load.js`, com tudo preso a 2 CPUs: os picos ficara
 - **`--max-semi-space-size=32`** na API e no worker: o coletor de lixo era cerca de um quarto da CPU da API. Sozinho, levou a vazão de 64 para 109 req/s.
 - **Grafana sem pré-instalar nem atualizar plugins**: ele baixava da internet logo ao subir.
 
+Somados, com a stack aquecida e 120 req/s, o p95 caiu de 22 s para 0,1 s ([medição no README](../../README.md#medição-no-limite-de-recursos)).
+
 Testados e não adotados: amostrar 10% dos traces (58% mais vazão sobre a base, mas perde o "um trace por Reservation" em 90% dos casos; fica em `OTEL_TRACES_SAMPLER_ARG`) e remover os spans de middleware do Express (sem diferença mensurável).
 
 **Desligamento** no `SIGTERM`:

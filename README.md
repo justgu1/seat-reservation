@@ -103,6 +103,34 @@ Os alertas ficam em [`infra/grafana/provisioning/alerting`](infra/grafana/provis
 
 O delay é o TTL da fila, que o RabbitMQ não deixa mudar, então o nome da fila o carrega (`payment.retry.<n>.<delay>`). Com valores novos o worker declara filas novas e não precisa de nenhum passo manual; as filas antigas continuam entregando de volta à `payment` o que já estava nelas e depois ficam vazias, e podem ser apagadas quando quiser.
 
+## Demonstrando a DLQ
+
+Com a stack de pé, na raiz do repositório (Linux, macOS, WSL, Codespaces ou Git Bash):
+
+```bash
+./scripts/dlq.sh             # o caminho real, em cerca de 1 min
+./scripts/dlq.sh malformed   # mensagem inválida, na DLQ na hora
+./scripts/dlq.sh clear       # esvazia a DLQ, e o alerta se resolve
+```
+
+- **Sem argumento**: recria os workers com `PAYMENT_TRANSIENT_ERROR_RATE=1`, cria um Event e uma Reservation, espera os três retries (1 s, 5 s e 15 s) e mostra a Reservation `CANCELLED` e a mensagem na `payment.dlq`, com `x-dlq-reason: retries-exhausted`. Ao sair, recria os workers com a configuração normal. Enquanto isso, qualquer outro pagamento também falha.
+- **`malformed`**: publica na `payment` um texto que não é um pagamento; o worker o manda direto para a DLQ (`x-dlq-reason: malformed`). Sem o script:
+
+```bash
+curl -u seat:seat http://127.0.0.1:15672/api/exchanges/%2F/amq.default/publish -H 'content-type: application/json' \
+  -d '{"properties":{},"routing_key":"payment","payload":"nao-e-json","payload_encoding":"string"}'
+```
+
+| Onde olhar | O que aparece |
+|---|---|
+| Grafana, **Visão geral**, `3 · Fila` | `DLQ` com a contagem, em vermelho |
+| Grafana, **Visão geral**, `Mensagens nas filas` | no caminho real, a mensagem passa por `retries` e termina em `dlq` |
+| Grafana, **Visão geral**, `Alertas` | `Mensagem na payment.dlq` disparado, em até meio minuto |
+| Grafana, **Transações** | no caminho real, `CANCELLED` / `RETRIES_EXHAUSTED` com 4 tentativas; clique no `trace_id` para ver o trace com os retries e os logs |
+| Painel do RabbitMQ (http://127.0.0.1:15672, `seat` / `seat`), fila `payment.dlq`, **Get messages** | o corpo e o header `x-dlq-reason` |
+
+Nada consome a DLQ: a mensagem fica lá até alguém apagá-la.
+
 ## Como testar
 
 Requer Node 24 (`.node-version`) e Docker. No WSL, clone dentro do Linux (por exemplo em `~/`), não em `/mnt/c`: pelo disco do Windows os processos demoram a subir e os testes que os iniciam estouram o tempo.
@@ -178,8 +206,18 @@ Os ids não são label de métrica, para não explodir a cardinalidade: o que é
 Clone limpo, `up` com 3 APIs e 2 workers, e **todos os containers, k6 incluído, presos a 2 CPUs** de uma máquina de 4 com 7 GB (WSL). Não é um Codespace de 2 cores, só se aproxima dele.
 
 - `double-booking`, `lost-update`, `idempotency` e `chaos.sh` passam; nenhum `5xx` nem `429`.
-- Nenhum container reiniciou nem foi morto por falta de memória. Os picos somados ficaram perto de 2,6 GB.
-- `load.js`: 11.589 requisições sem falha, p50 de 240 ms, **p95 de 3,6 s e p99 de 17 s**, com 568 iterações descartadas pelo k6. Com 2 CPUs divididas com a observabilidade e o gerador de carga, a latência não se sustenta no pico de 150 req/s.
+- Nenhum container reiniciou nem foi morto por falta de memória. Os picos somados ficaram perto de 2,5 GB.
+- `load.js`, depois dos outros cenários: 12.146 requisições sem falha, **p50 de 8 ms, p95 de 0,21 s e p99 de 0,50 s**, com 11 iterações descartadas pelo k6.
+- Nos cenários de rajada o p95 é maior, por poucos segundos: 1,9 s no `double-booking` e 1,1 s no `lost-update`.
+
+Carga constante com a stack aquecida, antes e depois dos ajustes de CPU do [ADR 0014](docs/adr/0014-compose-autossuficiente-com-limites-de-memoria.md):
+
+| Carga | p95 antes | p95 depois | Vazão atendida antes → depois |
+|---|---|---|---|
+| 120 req/s | 22 s | 0,10 s | 80 → 119 req/s |
+| 150 req/s | 19 s | 1,35 s | 98 → 146 req/s |
+
+Logo depois de subir a stack é mais lenta: a 90 req/s, a primeira rodada teve p95 de 0,49 s e a terceira, de 0,03 s. Repetições da mesma medição variam em torno de 15%.
 
 ## Limitações conhecidas
 
