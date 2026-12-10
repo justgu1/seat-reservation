@@ -694,7 +694,7 @@
           "queryType": "traceql",
           "metricsQueryType": "instant",
           "tableType": "traces",
-          "query": "{ name=\"POST /events/:eventId/reservations\" || name=\"outbox wait\" || name=\"outbox relay\" || name=\"queue wait\" || name=\"payment process\" } | quantile_over_time(duration, 0.5, 0.95, 0.99) by (name)"
+          "query": "{ (name=\"POST /events/:eventId/reservations\" && span.http.response.status_code=201) || name=\"outbox wait\" || name=\"outbox relay\" || name=\"queue wait\" || name=\"payment process\" } | quantile_over_time(duration, 0.5, 0.95, 0.99) by (name)"
         }
       ],
       "transformations": [

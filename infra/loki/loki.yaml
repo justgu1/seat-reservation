@@ -29,6 +29,8 @@ schema_config:
 
 limits_config:
   retention_period: 24h
+  # The dashboards group by Event: the default of 500 series fails after enough load test runs.
+  max_query_series: 5000
   # OTLP attributes (trace_id, method, route, status...) are stored as structured metadata.
   allow_structured_metadata: true
 

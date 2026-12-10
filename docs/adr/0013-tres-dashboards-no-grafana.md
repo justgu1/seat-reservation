@@ -34,7 +34,7 @@ Os identificadores continuam fora dos labels de métrica: agregados por Event ou
 
 - São três arquivos JSON para manter.
 - O protótipo tem bordas e caixas em volta de cada etapa que o tema do Grafana não permite reproduzir; vale a organização e os dados, não o desenho.
-- Validado na implementação: a visão geral completa cabe sem scroll em 1920×1080, com `autofitpanels`.
+- Validado na implementação: a visão geral cabe sem scroll em 1920×1080, com `autofitpanels`.
 - Validado na implementação: o Tempo 3.1.1, com a configuração padrão, responde o tempo por passo por TraceQL metrics em janelas de até 24 h (a retenção da stack), então não foi preciso alternativa. Os filtros do dashboard não valem para esse painel: os spans do caminho não têm `eventId`.
 
 O protótipo, com dados simulados, está na branch `prototype/dashboard-grafana`, que não é mesclada.
