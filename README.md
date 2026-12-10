@@ -45,7 +45,7 @@ As demais variáveis `OTEL_*` do OpenTelemetry também valem (por exemplo `OTEL_
 
 A API e o worker enviam métricas, logs e traces por OTLP só ao OpenTelemetry Collector, que os entrega ao Prometheus, ao Loki e ao Tempo; o Grafana já sobe com as três fontes de dados provisionadas ([ADR 0002](docs/adr/0002-observabilidade-em-componentes-separados.md)). Nada depende deles: sem o Collector a aplicação funciona normalmente.
 
-- **Grafana** em http://localhost:3000: leitura anônima, sem login. Para editar, entre como `admin` (senha `admin`, ou a de `GRAFANA_ADMIN_PASSWORD`).
+- **Grafana** em http://localhost:3000: entre como `admin`, senha `admin123` (ou a de `GRAFANA_ADMIN_PASSWORD`, que vale na primeira subida do volume). Não há acesso anônimo.
 - **Métricas das requisições**: `http.server.request.duration` por método, rota e status (sem os health checks) e `api.errors` por `code` e rota. No Prometheus os nomes ficam `http_server_request_duration_seconds` e `api_errors_total`.
 - **Métricas de negócio**, contadas só depois do commit e sem ids em labels:
 
