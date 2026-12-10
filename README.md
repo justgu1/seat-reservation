@@ -203,7 +203,7 @@ Os ids não são label de métrica, para não explodir a cardinalidade: o que é
 
 ## Medição no limite de recursos
 
-Clone limpo, `up` com 3 APIs e 2 workers, e **todos os containers, k6 incluído, presos a 2 CPUs** de uma máquina de 4 com 7 GB (WSL). Não é um Codespace de 2 cores, só se aproxima dele.
+Clone limpo, `up` com 3 APIs e 2 workers, e **todos os containers, k6 incluído, presos a 2 CPUs** de uma máquina de 4 com 7 GB (WSL). É a medição local; a do Codespace vem logo depois.
 
 - `double-booking`, `lost-update`, `idempotency` e `chaos.sh` passam; nenhum `5xx` nem `429`.
 - Nenhum container reiniciou nem foi morto por falta de memória. Os picos somados ficaram perto de 2,5 GB.
@@ -218,6 +218,23 @@ Carga constante com a stack aquecida, antes e depois dos ajustes de CPU do [ADR 
 | 150 req/s | 19 s | 1,35 s | 98 → 146 req/s |
 
 Logo depois de subir a stack é mais lenta: a 90 req/s, a primeira rodada teve p95 de 0,49 s e a terceira, de 0,03 s. Repetições da mesma medição variam em torno de 15%.
+
+### No Codespace de 2 cores
+
+Mesma sequência num Codespace (2 vCPUs, 8 GB), sem prender CPU: cenários, `chaos.sh` e `load.js` duas vezes, a primeira poucos minutos depois de a stack subir.
+
+- Os quatro cenários passam; nenhuma requisição falhou, nenhum `5xx` nem `429`, nenhum container morto por memória. Os picos somados ficaram perto de 2,8 GB.
+
+| `load.js` | p50 | p95 | p99 | Iterações descartadas |
+|---|---|---|---|---|
+| 1ª rodada | 24 ms | 1,29 s | 2,56 s | 320 |
+| 2ª rodada | 16 ms | 0,43 s | 0,79 s | 48 |
+
+- O alerta **p95 de rota acima de 1 s disparou** durante os cenários e a primeira rodada, e não na segunda. É mais lento que a medição local: aqueça com uma rodada do `load.js` antes de apresentar.
+- O RabbitMQ morria uma vez em cada subida limpa: o healthcheck rodava como `root` e criava o cookie do Erlang antes do servidor. Rodando como o usuário `rabbitmq`, não houve reinício nas 4 subidas seguintes.
+- Os números variam bastante entre rodadas no Codespace: em subidas posteriores, o p95 do `load.js` logo após o `double-booking` ficou entre 0,43 e 0,66 s. A rota de reserva passa de 1 s por 1 a 2 minutos sob essa disputa.
+- Guardar só 10% dos traces (`OTEL_TRACES_SAMPLER_ARG=0.1`) baixou o p95 do `load.js` para 0,16 s, mas a rota de reserva ainda passou de 1 s por cerca de 1 minuto. Não é o padrão: 9 em cada 10 Reservations ficariam sem trace.
+- Testado e não adotado: recusar o assento ocupado antes de abrir a transação não melhorou o p95.
 
 ## Limitações conhecidas
 
