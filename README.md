@@ -231,7 +231,10 @@ Mesma sequência num Codespace (2 vCPUs, 8 GB), sem prender CPU: cenários, `cha
 | 2ª rodada | 16 ms | 0,43 s | 0,79 s | 48 |
 
 - O alerta **p95 de rota acima de 1 s disparou** durante os cenários e a primeira rodada, e não na segunda. É mais lento que a medição local: aqueça com uma rodada do `load.js` antes de apresentar.
-- O RabbitMQ morreu uma vez na primeira subida (`eacces` ao ler o cookie do Erlang) e voltou sozinho pela política de restart; o `up` terminou normalmente.
+- O RabbitMQ morria uma vez em cada subida limpa: o healthcheck rodava como `root` e criava o cookie do Erlang antes do servidor. Rodando como o usuário `rabbitmq`, não houve reinício nas 4 subidas seguintes.
+- Os números variam bastante entre rodadas no Codespace: em subidas posteriores, o p95 do `load.js` logo após o `double-booking` ficou entre 0,43 e 0,66 s. A rota de reserva passa de 1 s por 1 a 2 minutos sob essa disputa.
+- Guardar só 10% dos traces (`OTEL_TRACES_SAMPLER_ARG=0.1`) baixou o p95 do `load.js` para 0,16 s, mas a rota de reserva ainda passou de 1 s por cerca de 1 minuto. Não é o padrão: 9 em cada 10 Reservations ficariam sem trace.
+- Testado e não adotado: recusar o assento ocupado antes de abrir a transação não melhorou o p95.
 
 ## Limitações conhecidas
 
