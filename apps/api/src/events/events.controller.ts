@@ -20,6 +20,7 @@ import {
 } from '@seat/core';
 import type { Response } from 'express';
 import { etagOf, parseIfMatch } from '../http/if-match';
+import { identify } from '../http/route';
 import { parse } from '../http/validation';
 import { eventCreateSchema, eventPatchSchema } from './event-schemas';
 
@@ -48,11 +49,14 @@ export class EventsController {
   @Post()
   @HttpCode(201)
   async create(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    return toBody(await this.createEvent.execute(parse(eventCreateSchema, body)), res);
+    const event = await this.createEvent.execute(parse(eventCreateSchema, body));
+    identify(res, { eventId: event.id });
+    return toBody(event, res);
   }
 
   @Get(':id')
   async get(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    identify(res, { eventId: id });
     return toBody(await this.getEvent.execute(id), res);
   }
 
@@ -67,13 +71,15 @@ export class EventsController {
     @Body() body: unknown,
     @Res({ passthrough: true }) res: Response,
   ) {
+    identify(res, { eventId: id });
     const version = parseIfMatch(ifMatch);
     const changes = parse(eventPatchSchema, body);
     return toBody(await this.updateEvent.execute(id, version, changes), res);
   }
 
   @Get(':id/seats')
-  seats(@Param('id') id: string): Promise<SeatView[]> {
+  seats(@Param('id') id: string, @Res({ passthrough: true }) res: Response): Promise<SeatView[]> {
+    identify(res, { eventId: id });
     return this.listSeats.execute(id);
   }
 }
