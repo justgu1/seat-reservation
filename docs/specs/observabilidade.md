@@ -19,7 +19,7 @@ A aplicação envia métricas, logs e traces para o Collector; o Grafana sobe j�
 5. Como operador, quero o tempo entre a criação e a confirmação.
 6. Como operador, quero ler a jornada API → Outbox → Fila → Worker → Resultado da esquerda para a direita, para localizar a falha.
 7. Como operador, quero a visão geral numa tela só, sem scroll.
-8. Como operador, quero uma versão compacta para telas menores.
+8. ~~Como operador, quero uma versão compacta para telas menores.~~ Retirada (ADR 0013).
 9. Como operador, quero filtrar requisições por rota, status, `trace_id`, `reservationId`, `eventId` e código.
 10. Como operador, quero ver requisições agregadas por réplica, para notar uma que destoa.
 11. Como operador, quero listar Reservations por resultado, Event e número de tentativas e abrir o trace da escolhida.
@@ -66,7 +66,7 @@ A aplicação envia métricas, logs e traces para o Collector; o Grafana sobe j�
 - A Hold expiration abre trace próprio com span link, usando o `traceparent` gravado na Reservation.
 - Amostragem de 100%, configurável; sem spans de health checks nem de polling ocioso.
 
-**Dashboards** ([ADR 0013](../adr/0013-tres-dashboards-no-grafana.md)), em JSON versionado, nesta ordem: Visão geral (totais, jornada, por rota, logs e traces; 1920×1080 em kiosk), Requisições, Transações e a Visão geral compacta. Uma variável escolhe o percentil do gráfico por rota.
+**Dashboards** ([ADR 0013](../adr/0013-tres-dashboards-no-grafana.md)), em JSON versionado, nesta ordem: Visão geral (totais, jornada, por rota, logs e traces; 1920×1080 em kiosk), Requisições e Transações. Uma variável escolhe o percentil do gráfico por rota.
 
 **Alertas**, por arquivo, sem notificação externa:
 

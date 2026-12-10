@@ -1,4 +1,4 @@
-# Três dashboards no Grafana, com a visão geral em duas densidades
+# Três dashboards no Grafana
 
 O Grafana é provisionado com três dashboards, cada um para uma pergunta:
 
@@ -12,7 +12,7 @@ O Grafana é provisionado com três dashboards, cada um para uma pergunta:
 
 **Percentis**: latência e tempo até CONFIRMED aparecem em p50, p95 e p99. No gráfico por rota, uma variável escolhe o percentil, porque seis rotas vezes três percentis seriam ilegíveis. O alerta continua no p95.
 
-**Telas menores**: a visão geral tem uma segunda versão, compacta, com os mesmos dados e os gráficos reduzidos a valor com minigráfico. É outro arquivo de dashboard, porque o Grafana não troca o conteúdo de um painel conforme o tamanho da tela. A completa mira 1920×1080 em modo kiosk.
+**Telas menores**: não há versão própria. Uma visão geral compacta chegou a ser feita (`seat-reservation#34`) e foi retirada: repetia as consultas da completa e, em telas baixas, só cabia perdendo o minigráfico ou rolando.
 
 **Sinais que isso exige**, além do catálogo já decidido para métricas, logs e traces:
 
@@ -22,7 +22,7 @@ O Grafana é provisionado com três dashboards, cada um para uma pergunta:
 
 Os identificadores continuam fora dos labels de métrica: agregados por Event ou Reservation vêm dos logs e dos traces.
 
-**Ordem de implementação**: visão geral completa, Requisições, Transações e, por último, a compacta.
+**Ordem de implementação**: visão geral, Requisições e Transações.
 
 ## Considered Options
 
@@ -32,10 +32,9 @@ Os identificadores continuam fora dos labels de métrica: agregados por Event ou
 
 ## Consequences
 
-- São quatro arquivos JSON para manter, e a visão completa e a compacta repetem consultas.
+- São três arquivos JSON para manter.
 - O protótipo tem bordas e caixas em volta de cada etapa que o tema do Grafana não permite reproduzir; vale a organização e os dados, não o desenho.
 - Validado na implementação: a visão geral completa cabe sem scroll em 1920×1080, com `autofitpanels`.
 - Validado na implementação: o Tempo 3.1.1, com a configuração padrão, responde o tempo por passo por TraceQL metrics em janelas de até 24 h (a retenção da stack), então não foi preciso alternativa. Os filtros do dashboard não valem para esse painel: os spans do caminho não têm `eventId`.
-- A compacta rola em telas com menos de ~1000 px de altura. O Grafana esconde o minigráfico em painéis baixos, e entre perder o minigráfico e rolar a tela, ficou rolar.
 
 O protótipo, com dados simulados, está na branch `prototype/dashboard-grafana`, que não é mesclada.

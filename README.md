@@ -65,7 +65,7 @@ A API e o worker enviam métricas, logs e traces por OTLP só ao OpenTelemetry C
 
 #### Dashboards e alertas
 
-São quatro, na pasta **Seat Reservation** e no menu **Dashboards** do topo de cada um.
+São três, na pasta **Seat Reservation** e no menu **Dashboards** do topo de cada um.
 
 O Grafana abre no dashboard **Visão geral** ([ADR 0013](docs/adr/0013-tres-dashboards-no-grafana.md)), em [`infra/grafana/dashboards`](infra/grafana/dashboards): totais do período, a jornada API → Outbox → Fila → Worker → Resultado da esquerda para a direita, as rotas e os logs e traces. Para a tela inteira sem rolar, use o botão **Ajustar à tela** (ou http://localhost:3000/d/seat-overview?kiosk&autofitpanels): esconde os menus e encolhe as linhas até caber na janela. Foi desenhada para 1920×1080 (F11); em janelas menores cabe, mas os traces e as legendas ficam apertados. A variável **Percentil por rota** escolhe p50, p95 ou p99 no gráfico por rota. As edições vão no arquivo: a interface não salva. Os totais do período são estimativas do Prometheus (`increase` extrapola até a borda da janela) e podem passar alguns por cento do que está no banco, sobretudo logo depois de a stack subir.
 
@@ -73,7 +73,6 @@ O Grafana abre no dashboard **Visão geral** ([ADR 0013](docs/adr/0013-tres-dash
 |---|---|
 | **Requisições** | Filtrar por método, rota, status, código, `trace_id`, `reservationId` e `eventId`; agregados por rota e status, código, Event e réplica; distribuição de latência e uma linha por requisição. |
 | **Transações** | Reservations terminadas por resultado, Event e número de tentativas; tempo por passo (outbox, fila, pagamento); a lista, e o trace e os logs da escolhida (clique no `trace_id` → **Ver o trace**). |
-| **Visão geral compacta** | Os dados da Visão geral para telas menores, com cada gráfico reduzido ao valor atual sobre um minigráfico. Em menos de ~1000 px de altura, rola. |
 
 Os agregados de Requisições e Transações vêm dos logs (os ids não são label de métrica), então cobrem as 24 h de retenção do Loki. O tempo por passo vem dos traces e não segue os filtros.
 
