@@ -22,6 +22,19 @@ Sem passo manual. O comando só retorna com a API respondendo.
 
 Para parar e apagar os dados: `docker compose down -v`.
 
+### Usando a API
+
+```bash
+EVENT=$(curl -s localhost:8080/events -H 'content-type: application/json' \
+  -d '{"name":"Show","startsAt":"2027-03-10T20:00:00Z","rows":2,"seatsPerRow":10}')
+ID=$(echo "$EVENT" | sed -E 's/.*"id":"([^"]+)".*/\1/')
+
+curl -i localhost:8080/events/$ID/reservations -H 'content-type: application/json' \
+  -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" -d '{"seatIds":["A1","A2"]}'
+```
+
+**Use um UUID como `Idempotency-Key`** (no macOS, `uuidgen`), um por intenção de reserva, e repita o mesmo ao reenviar. Sem autenticação a chave é global: duas pessoas que escolham `pedido-1` colidem, e a segunda recebe `422` ou a Reservation da primeira. O contrato completo está em [`openapi.yaml`](openapi.yaml).
+
 ### Configuração
 
 Por variável de ambiente, validada na subida: um processo com configuração inválida não sobe.
@@ -100,7 +113,9 @@ npm run quality   # formato, tipos, lint, testes e build: o mesmo comando do CI
 npm test          # só a suíte
 ```
 
-Os testes sobem MongoDB e RabbitMQ reais com Testcontainers.
+Os testes sobem MongoDB e RabbitMQ reais com Testcontainers. Incluem os unitários do domínio e os de concorrência, com três instâncias da API contra o mesmo banco.
+
+A cada push o [CI](.github/workflows/ci.yml) roda o `quality`, gera a imagem e sobe a stack completa (3 APIs, 2 workers) para rodar `lost-update`, `double-booking`, `idempotency` e `chaos.sh`.
 
 Os cenários do desafio, com a stack de pé:
 
@@ -137,6 +152,34 @@ Cada decisão tem um ADR curto, com as alternativas consideradas e as consequên
 | [Compose autossuficiente](docs/adr/0014-compose-autossuficiente-com-limites-de-memoria.md) | Sobe de um clone limpo, com limite só de memória: com 2 vCPUs, uma cota de CPU estrangularia quem está ocupado. |
 
 Mais detalhes: [`docs/adr/`](docs/adr), [`docs/specs/`](docs/specs) e o vocabulário do domínio em [`GLOSSARY.md`](GLOSSARY.md).
+
+### MongoDB ou PostgreSQL
+
+O MongoDB era obrigatório. Se a escolha fosse livre, eu ficaria com o PostgreSQL para este problema, que é de integridade entre poucas entidades:
+
+| | MongoDB (usado) | PostgreSQL |
+|---|---|---|
+| Disputa pelo mesmo assento | A transação que perde recebe `WriteConflict` e o driver a refaz do começo; sob muita disputa isso aparece na latência. | A segunda transação espera o lock da linha e vê o resultado, sem refazer. |
+| Transação com várias coleções | Exige replica set, mesmo com um nó só. | Nativa. |
+| Garantias no banco | Índices únicos; o resto é regra do código. | Também chaves estrangeiras e `CHECK`. |
+| Fila do outbox | Lease por documento com `findOneAndUpdate`. | `FOR UPDATE SKIP LOCKED`. |
+| Expirar Idempotency Key e outbox publicado | Índice TTL, sem código. | Um job de limpeza. |
+
+A regra "um assento, uma pessoa" não depende dessa escolha: nos dois é um update condicional (só quem está `AVAILABLE`) dentro de uma transação. As portas do domínio não conhecem o banco ([ADR 0004](docs/adr/0004-hexagonal-com-ddd-pragmatico.md), [ADR 0010](docs/adr/0010-sessao-da-transacao-implicita.md)), então a troca ficaria nos adaptadores e nas migrations.
+
+### A observabilidade
+
+A aplicação fala só OTLP, com o OpenTelemetry Collector; trocar um backend é mudar a configuração dele. Métricas vão para o Prometheus, logs para o Loki, traces para o Tempo, e o Grafana junta os três pelo `trace_id`. Separados, e não na imagem tudo-em-um `grafana/otel-lgtm`: cada um tem limite de memória próprio, pode ser derrubado e explicado sozinho, e o desenho é o mesmo de uma instalação real. Custos: cinco containers, cinco arquivos de configuração e cerca de 2,75 GB do limite de memória. Um serviço hospedado exigiria credenciais, o que o desafio proíbe.
+
+Os ids não são label de métrica, para não explodir a cardinalidade: o que é por Event ou por Reservation sai dos logs e dos traces.
+
+## Medição no limite de recursos
+
+Clone limpo, `up` com 3 APIs e 2 workers, e **todos os containers, k6 incluído, presos a 2 CPUs** de uma máquina de 4 com 7 GB (WSL). Não é um Codespace de 2 cores, só se aproxima dele.
+
+- `double-booking`, `lost-update`, `idempotency` e `chaos.sh` passam; nenhum `5xx` nem `429`.
+- Nenhum container reiniciou nem foi morto por falta de memória. Os picos somados ficaram perto de 2,6 GB.
+- `load.js`: 11.589 requisições sem falha, p50 de 240 ms, **p95 de 3,6 s e p99 de 17 s**, com 568 iterações descartadas pelo k6. Com 2 CPUs divididas com a observabilidade e o gerador de carga, a latência não se sustenta no pico de 150 req/s.
 
 ## Limitações conhecidas
 
