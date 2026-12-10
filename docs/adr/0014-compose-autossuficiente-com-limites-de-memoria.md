@@ -21,6 +21,14 @@ O `compose.yaml` da raiz sobe tudo a partir de um clone limpo, com MongoDB, Rabb
 
 Medidos com os cenários e o `load.js`, com tudo preso a 2 CPUs: os picos ficaram abaixo da metade do limite, menos no `tempo` (391 MiB) e no `grafana` (445 MiB com os dashboards abertos). O `grafana` subiu de 512 MB para 768 MB por isso.
 
+**CPU** (medido com os 2 vCPUs saturados a 150 req/s; vazão atendida antes e depois):
+
+- **Healthchecks raros depois da subida** (30 s; 60 s no RabbitMQ), com `start_interval` curto para o `up -d` não demorar mais. Cada um sobe um processo (`mongosh`, uma VM Erlang, Node), e a cada 3 ou 5 s consumiam boa parte da máquina mesmo sem tráfego. Nada reinicia nem tira do balanceamento por estar unhealthy, então a frequência só atrasa o `docker compose ps`.
+- **`--max-semi-space-size=32`** na API e no worker: o coletor de lixo era cerca de um quarto da CPU da API. Sozinho, levou a vazão de 64 para 109 req/s.
+- **Grafana sem pré-instalar nem atualizar plugins**: ele baixava da internet logo ao subir.
+
+Testados e não adotados: amostrar 10% dos traces (58% mais vazão sobre a base, mas perde o "um trace por Reservation" em 90% dos casos; fica em `OTEL_TRACES_SAMPLER_ARG`) e remover os spans de middleware do Express (sem diferença mensurável).
+
 **Desligamento** no `SIGTERM`:
 
 - `api`: `/health/ready` passa a `503`, para de aceitar conexões, termina as requisições em andamento e fecha MongoDB e telemetria. `stop_grace_period: 15s`.

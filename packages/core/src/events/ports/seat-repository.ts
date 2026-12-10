@@ -15,5 +15,6 @@ export interface SeatRepository {
   release(reservationId: string): Promise<void>;
   countersOf(eventId: string): Promise<SeatCounters>;
   /** In natural order: `A1`, `A2`, … `A10`, `B1`. */
-  listOf(eventId: string): Promise<Seat[]>;
+  /** In natural order, with only what the map shows: it is read often, up to 2,600 seats a time. */
+  listOf(eventId: string): Promise<Pick<Seat, 'seatId' | 'status' | 'reservationId'>[]>;
 }

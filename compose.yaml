@@ -7,6 +7,9 @@ x-app: &app
     - path: .env
       required: false
   environment:
+    # A larger young generation: with the default, about a quarter of the CPU of the API under load
+    # went to the garbage collector (ADR 0014).
+    NODE_OPTIONS: --max-semi-space-size=32
     MONGODB_URI: mongodb://mongo:27017/seat_reservation?replicaSet=rs0
     RABBITMQ_URL: amqp://seat:seat@rabbitmq:5672
     SEED_ENABLED: ${SEED_ENABLED:-true}
@@ -27,6 +30,9 @@ x-app: &app
     # The SDK's own default is a minute: too slow for a sale, and for the alerts.
     OTEL_METRIC_EXPORT_INTERVAL: ${OTEL_METRIC_EXPORT_INTERVAL:-15000}
 
+# Every healthcheck starts a process (mongosh, an Erlang VM, Node): every few seconds that cost most
+# of a 2 CPU machine. `start_interval` keeps the start fast; afterwards they are rare, since nothing
+# restarts or reroutes on them (ADR 0014).
 services:
   mongo:
     image: mongo:8.0.38@sha256:9441accde1ef1963cd2c03f8b375d0e68fd0eec1ee087fb5735a4a688023e4f4
@@ -43,10 +49,11 @@ services:
         - >-
           try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }) }
           if (!db.hello().isWritablePrimary) quit(1)
-      interval: 3s
+      interval: 30s
       timeout: 10s
-      retries: 20
-      start_period: 10s
+      retries: 3
+      start_period: 90s
+      start_interval: 2s
     mem_limit: 1g
     restart: unless-stopped
 
@@ -67,10 +74,11 @@ services:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
       test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
-      interval: 5s
+      interval: 60s
       timeout: 10s
-      retries: 20
-      start_period: 20s
+      retries: 3
+      start_period: 120s
+      start_interval: 3s
     mem_limit: 512m
     restart: unless-stopped
 
@@ -106,10 +114,11 @@ services:
         - -e
         - >-
           fetch(`http://127.0.0.1:$${process.env.PORT ?? 3000}/health/ready`).then((r) => process.exit(r.ok ? 0: 1), () => process.exit(1))
-      interval: 3s
+      interval: 30s
       timeout: 5s
-      retries: 10
-      start_period: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
     stop_grace_period: 15s
     mem_limit: 256m
     restart: unless-stopped
@@ -142,10 +151,10 @@ services:
         condition: service_healthy
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/health/ready']
-      interval: 5s
+      interval: 30s
       timeout: 3s
-      retries: 10
-      start_period: 15s
+      retries: 3
+      start_period: 30s
       start_interval: 500ms
     mem_limit: 64m
     restart: unless-stopped
@@ -226,6 +235,9 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin123}
       GF_ANALYTICS_REPORTING_ENABLED: 'false'
       GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      # By default it downloads and updates plugins from the internet right after starting.
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
       # What is seen right after signing in.
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/visao-geral.json
       GOMEMLIMIT: 600MiB
