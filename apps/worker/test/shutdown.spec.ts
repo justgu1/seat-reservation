@@ -1,9 +1,8 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { mongoUri } from '../../api/test/support/mongo';
-import { startStack, type Stack } from './support/stack';
+import { eventually, startStack, type Stack } from './support/stack';
 
 // Runs the compiled process, as the container does; `npm test` builds it first.
 const MAIN = join(__dirname, '../dist/main.js');
@@ -63,8 +62,12 @@ describe('SIGTERM on the worker process', () => {
           .send({ seatIds: ['A1'] })
           .expect(201)
       ).body as { id: string };
-      // Long enough for the relay and the delivery, far short of the payment.
-      await sleep(1500);
+      // Until the payment is in flight, however long the process takes to start.
+      await eventually(
+        () => stack.paymentAttemptsOf(reservation.id),
+        (attempts) => attempts === 1,
+        30_000,
+      );
       const before = await stack.http().get(`/reservations/${reservation.id}`).expect(200);
       expect((before.body as { status: string }).status).toBe('PENDING');
 

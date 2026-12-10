@@ -65,7 +65,7 @@ A API e o worker enviam métricas, logs e traces por OTLP só ao OpenTelemetry C
 
 #### Visão geral e alertas
 
-O Grafana abre no dashboard **Visão geral** ([ADR 0013](docs/adr/0013-tres-dashboards-no-grafana.md)), em [`infra/grafana/dashboards`](infra/grafana/dashboards): totais do período, a jornada API → Outbox → Fila → Worker → Resultado da esquerda para a direita, as rotas e os logs e traces. Para ver numa TV, http://localhost:3000/d/seat-overview?kiosk cabe em 1920×1080 sem rolar a página (os logs, os traces e a lista de alertas rolam dentro do próprio painel). A variável **Percentil por rota** escolhe p50, p95 ou p99 no gráfico por rota. As edições vão no arquivo: a interface não salva. Os totais do período são estimativas do Prometheus (`increase` extrapola até a borda da janela) e podem passar alguns por cento do que está no banco, sobretudo logo depois de a stack subir.
+O Grafana abre no dashboard **Visão geral** ([ADR 0013](docs/adr/0013-tres-dashboards-no-grafana.md)), em [`infra/grafana/dashboards`](infra/grafana/dashboards): totais do período, a jornada API → Outbox → Fila → Worker → Resultado da esquerda para a direita, as rotas e os logs e traces. Para a tela inteira sem rolar, use o botão **Ajustar à tela** (ou http://localhost:3000/d/seat-overview?kiosk&autofitpanels): esconde os menus e encolhe as linhas até caber na janela. Foi desenhada para 1920×1080 (F11); em janelas menores cabe, mas os traces e as legendas ficam apertados. A variável **Percentil por rota** escolhe p50, p95 ou p99 no gráfico por rota. As edições vão no arquivo: a interface não salva. Os totais do período são estimativas do Prometheus (`increase` extrapola até a borda da janela) e podem passar alguns por cento do que está no banco, sobretudo logo depois de a stack subir.
 
 Os alertas ficam em [`infra/grafana/provisioning/alerting`](infra/grafana/provisioning/alerting) e aparecem só no Grafana, sem notificação externa. A lista da Visão geral mostra os que estão pendentes ou disparados; todos estão em **Alerting → Alert rules**.
 
@@ -83,7 +83,7 @@ O delay é o TTL da fila, que o RabbitMQ não deixa mudar, então o nome da fila
 
 ## Como testar
 
-Requer Node 24 (`.node-version`) e Docker.
+Requer Node 24 (`.node-version`) e Docker. No WSL, clone dentro do Linux (por exemplo em `~/`), não em `/mnt/c`: pelo disco do Windows os processos demoram a subir e os testes que os iniciam estouram o tempo.
 
 ```bash
 npm ci
