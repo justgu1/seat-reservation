@@ -169,7 +169,7 @@ A regra "um assento, uma pessoa" não depende dessa escolha: nos dois é um upda
 
 ### A observabilidade
 
-A aplicação fala só OTLP, com o OpenTelemetry Collector; trocar um backend é mudar a configuração dele. Métricas vão para o Prometheus, logs para o Loki, traces para o Tempo, e o Grafana junta os três pelo `trace_id`. Separados, e não na imagem tudo-em-um `grafana/otel-lgtm`: cada um tem limite de memória próprio, pode ser derrubado e explicado sozinho, e o desenho é o mesmo de uma instalação real. Custos: cinco containers, cinco arquivos de configuração e cerca de 2,5 GB do limite de memória. Um serviço hospedado exigiria credenciais, o que o desafio proíbe.
+A aplicação fala só OTLP, com o OpenTelemetry Collector; trocar um backend é mudar a configuração dele. Métricas vão para o Prometheus, logs para o Loki, traces para o Tempo, e o Grafana junta os três pelo `trace_id`. Separados, e não na imagem tudo-em-um `grafana/otel-lgtm`: cada um tem limite de memória próprio, pode ser derrubado e explicado sozinho, e o desenho é o mesmo de uma instalação real. Custos: cinco containers, cinco arquivos de configuração e cerca de 2,75 GB do limite de memória. Um serviço hospedado exigiria credenciais, o que o desafio proíbe.
 
 Os ids não são label de métrica, para não explodir a cardinalidade: o que é por Event ou por Reservation sai dos logs e dos traces.
 
