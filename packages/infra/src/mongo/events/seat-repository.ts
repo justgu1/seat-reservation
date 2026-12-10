@@ -68,16 +68,20 @@ export class MongoSeatRepository implements SeatRepository {
     return { total: available + held + sold, available, held, sold };
   }
 
-  async listOf(eventId: string): Promise<Seat[]> {
+  async listOf(eventId: string): ReturnType<SeatRepository['listOf']> {
+    // Projected: decoding the whole documents was a good part of the CPU of this route.
     const docs = await this.seats
       .find({ eventId: toUuid(eventId) })
       .sort({ row: 1, number: 1 })
+      .project<Pick<SeatDocument, 'seatId' | 'status' | 'reservationId'>>({
+        _id: 0,
+        seatId: 1,
+        status: 1,
+        reservationId: 1,
+      })
       .toArray();
     return docs.map((doc) => ({
-      eventId: doc.eventId.toHexString(),
       seatId: doc.seatId,
-      row: doc.row,
-      number: doc.number,
       status: doc.status,
       reservationId: doc.reservationId?.toHexString() ?? null,
     }));
