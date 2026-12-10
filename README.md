@@ -203,7 +203,7 @@ Os ids não são label de métrica, para não explodir a cardinalidade: o que é
 
 ## Medição no limite de recursos
 
-Clone limpo, `up` com 3 APIs e 2 workers, e **todos os containers, k6 incluído, presos a 2 CPUs** de uma máquina de 4 com 7 GB (WSL). Não é um Codespace de 2 cores, só se aproxima dele.
+Clone limpo, `up` com 3 APIs e 2 workers, e **todos os containers, k6 incluído, presos a 2 CPUs** de uma máquina de 4 com 7 GB (WSL). É a medição local; a do Codespace vem logo depois.
 
 - `double-booking`, `lost-update`, `idempotency` e `chaos.sh` passam; nenhum `5xx` nem `429`.
 - Nenhum container reiniciou nem foi morto por falta de memória. Os picos somados ficaram perto de 2,5 GB.
@@ -218,6 +218,20 @@ Carga constante com a stack aquecida, antes e depois dos ajustes de CPU do [ADR 
 | 150 req/s | 19 s | 1,35 s | 98 → 146 req/s |
 
 Logo depois de subir a stack é mais lenta: a 90 req/s, a primeira rodada teve p95 de 0,49 s e a terceira, de 0,03 s. Repetições da mesma medição variam em torno de 15%.
+
+### No Codespace de 2 cores
+
+Mesma sequência num Codespace (2 vCPUs, 8 GB), sem prender CPU: cenários, `chaos.sh` e `load.js` duas vezes, a primeira poucos minutos depois de a stack subir.
+
+- Os quatro cenários passam; nenhuma requisição falhou, nenhum `5xx` nem `429`, nenhum container morto por memória. Os picos somados ficaram perto de 2,8 GB.
+
+| `load.js` | p50 | p95 | p99 | Iterações descartadas |
+|---|---|---|---|---|
+| 1ª rodada | 24 ms | 1,29 s | 2,56 s | 320 |
+| 2ª rodada | 16 ms | 0,43 s | 0,79 s | 48 |
+
+- O alerta **p95 de rota acima de 1 s disparou** durante os cenários e a primeira rodada, e não na segunda. É mais lento que a medição local: aqueça com uma rodada do `load.js` antes de apresentar.
+- O RabbitMQ morreu uma vez na primeira subida (`eacces` ao ler o cookie do Erlang) e voltou sozinho pela política de restart; o `up` terminou normalmente.
 
 ## Limitações conhecidas
 
