@@ -1471,7 +1471,7 @@
         "x": 0,
         "y": 14,
         "w": 10,
-        "h": 8
+        "h": 11
       },
       "datasource": {
         "type": "prometheus",
@@ -1743,7 +1743,7 @@
         "x": 10,
         "y": 14,
         "w": 7,
-        "h": 6
+        "h": 5
       },
       "datasource": {
         "type": "prometheus",
@@ -1794,7 +1794,7 @@
         "x": 17,
         "y": 14,
         "w": 7,
-        "h": 6
+        "h": 5
       },
       "datasource": {
         "type": "prometheus",
@@ -1843,9 +1843,9 @@
       "title": "Logs (abra a linha para ir ao trace)",
       "gridPos": {
         "x": 10,
-        "y": 20,
-        "w": 14,
-        "h": 5
+        "y": 19,
+        "w": 8,
+        "h": 6
       },
       "datasource": {
         "type": "loki",
@@ -1875,10 +1875,10 @@
       "type": "table",
       "title": "Traces de Reservations recentes",
       "gridPos": {
-        "x": 0,
-        "y": 22,
-        "w": 10,
-        "h": 3
+        "x": 18,
+        "y": 19,
+        "w": 6,
+        "h": 6
       },
       "datasource": {
         "type": "tempo",
@@ -1897,9 +1897,45 @@
           "tableType": "traces"
         }
       ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "traceService": true,
+              "traceName": true
+            }
+          }
+        }
+      ],
       "fieldConfig": {
         "defaults": {},
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Trace ID"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Start time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "cellHeight": "sm",

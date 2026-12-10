@@ -1,5 +1,5 @@
 # The alerts of docs/specs/observabilidade.md, on symptoms. They only show in Grafana: no external
-# notification. `$$` is a literal `$` for the provisioning.
+# notification.
 apiVersion: 1
 
 groups:
@@ -40,7 +40,7 @@ groups:
         noDataState: OK
         execErrState: Error
         annotations:
-          summary: 'p95 acima de 1 s em {{ $$labels.http_request_method }} {{ $$labels.http_route }}.'
+          summary: 'p95 acima de 1 s em {{ .Labels.http_request_method }} {{ .Labels.http_route }}.'
         data:
           - refId: A
             datasourceUid: prometheus
