@@ -178,6 +178,41 @@ describe('the telemetry of the HTTP requests', () => {
       expect(lines.some((line) => String(line.route).startsWith('/health'))).toBe(false);
     });
 
+    it('says which Event and Reservation the request was about', async () => {
+      const event = (await (await post(api, '/events', EVENT)).json()) as { id: string };
+      const path = `/events/${event.id}/reservations`;
+      const reserve = (key: string) =>
+        fetch(`${api.base}${path}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'idempotency-key': key },
+          body: JSON.stringify({ seatIds: ['A1'] }),
+        });
+      const reservation = (await (await reserve('subject-1')).json()) as { id: string };
+      await reserve('subject-2');
+      await fetch(`${api.base}/reservations/${reservation.id}`);
+      await sleep(200);
+      const lines = api.lines();
+      const both = { eventId: event.id, reservationId: reservation.id };
+
+      expect(lines.filter((line) => line.eventId === event.id)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ route: '/events', status: 201 }) as unknown,
+          expect.objectContaining({ route: '/events/:eventId/reservations', ...both }) as unknown,
+          expect.objectContaining({ status: 409, code: 'SEAT_UNAVAILABLE' }) as unknown,
+          expect.objectContaining({ route: '/reservations/:id', ...both }) as unknown,
+        ]),
+      );
+    });
+
+    it('keeps out of the line an id that is not one', async () => {
+      await fetch(`${api.base}/events/${SECRET}`);
+      await fetch(`${api.base}/reservations/${SECRET}`);
+      await sleep(200);
+
+      expect(api.lines().filter((line) => line.status === 404)).toHaveLength(3);
+      expect(JSON.stringify(api.lines())).not.toContain(SECRET);
+    });
+
     it('sends the same lines to the collector, with the trace of the request', () => {
       const span = requestSpans().find((s) => s.attributes['http.route'] === '/events');
       const record = collector.logs().find((log) => log.traceId === span?.traceId);

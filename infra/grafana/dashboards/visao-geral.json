@@ -24,6 +24,14 @@
       "targetBlank": false,
       "keepTime": true,
       "includeVars": true
+    },
+    {
+      "type": "dashboards",
+      "title": "Dashboards",
+      "tags": ["seat-reservation"],
+      "asDropdown": true,
+      "keepTime": true,
+      "includeVars": false
     }
   ],
   "templating": {

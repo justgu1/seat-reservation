@@ -1,0 +1,1646 @@
+{
+  "uid": "seat-requests",
+  "title": "Requisições",
+  "tags": ["seat-reservation"],
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "timepicker": {},
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Dashboards",
+      "tags": ["seat-reservation"],
+      "asDropdown": true,
+      "keepTime": true,
+      "includeVars": false
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "method",
+        "label": "Método",
+        "type": "custom",
+        "query": "Todos : .*,GET : GET,POST : POST,PATCH : PATCH",
+        "current": {
+          "text": "Todos",
+          "value": ".*"
+        },
+        "options": [
+          {
+            "text": "Todos",
+            "value": ".*",
+            "selected": true
+          },
+          {
+            "text": "GET",
+            "value": "GET",
+            "selected": false
+          },
+          {
+            "text": "POST",
+            "value": "POST",
+            "selected": false
+          },
+          {
+            "text": "PATCH",
+            "value": "PATCH",
+            "selected": false
+          }
+        ],
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "name": "route",
+        "label": "Rota",
+        "type": "custom",
+        "query": "Todas : .*,/events : /events,/events/:id : /events/:id,/events/:id/seats : /events/:id/seats,/events/:eventId/reservations : /events/:eventId/reservations,/reservations/:id : /reservations/:id,unmatched : unmatched",
+        "current": {
+          "text": "Todas",
+          "value": ".*"
+        },
+        "options": [
+          {
+            "text": "Todas",
+            "value": ".*",
+            "selected": true
+          },
+          {
+            "text": "/events",
+            "value": "/events",
+            "selected": false
+          },
+          {
+            "text": "/events/:id",
+            "value": "/events/:id",
+            "selected": false
+          },
+          {
+            "text": "/events/:id/seats",
+            "value": "/events/:id/seats",
+            "selected": false
+          },
+          {
+            "text": "/events/:eventId/reservations",
+            "value": "/events/:eventId/reservations",
+            "selected": false
+          },
+          {
+            "text": "/reservations/:id",
+            "value": "/reservations/:id",
+            "selected": false
+          },
+          {
+            "text": "unmatched",
+            "value": "unmatched",
+            "selected": false
+          }
+        ],
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "name": "status",
+        "label": "Status",
+        "type": "custom",
+        "query": "Todos : .*,2xx : 2..,4xx : 4..,5xx : 5..,200 : 200,201 : 201,400 : 400,404 : 404,409 : 409,412 : 412,422 : 422,428 : 428,500 : 500",
+        "current": {
+          "text": "Todos",
+          "value": ".*"
+        },
+        "options": [
+          {
+            "text": "Todos",
+            "value": ".*",
+            "selected": true
+          },
+          {
+            "text": "2xx",
+            "value": "2..",
+            "selected": false
+          },
+          {
+            "text": "4xx",
+            "value": "4..",
+            "selected": false
+          },
+          {
+            "text": "5xx",
+            "value": "5..",
+            "selected": false
+          },
+          {
+            "text": "200",
+            "value": "200",
+            "selected": false
+          },
+          {
+            "text": "201",
+            "value": "201",
+            "selected": false
+          },
+          {
+            "text": "400",
+            "value": "400",
+            "selected": false
+          },
+          {
+            "text": "404",
+            "value": "404",
+            "selected": false
+          },
+          {
+            "text": "409",
+            "value": "409",
+            "selected": false
+          },
+          {
+            "text": "412",
+            "value": "412",
+            "selected": false
+          },
+          {
+            "text": "422",
+            "value": "422",
+            "selected": false
+          },
+          {
+            "text": "428",
+            "value": "428",
+            "selected": false
+          },
+          {
+            "text": "500",
+            "value": "500",
+            "selected": false
+          }
+        ],
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "name": "code",
+        "label": "Código",
+        "type": "custom",
+        "query": "Todos : .*,VALIDATION_ERROR : VALIDATION_ERROR,NOT_FOUND : NOT_FOUND,SEAT_UNAVAILABLE : SEAT_UNAVAILABLE,VERSION_MISMATCH : VERSION_MISMATCH,PRECONDITION_REQUIRED : PRECONDITION_REQUIRED,IDEMPOTENCY_KEY_IN_PROGRESS : IDEMPOTENCY_KEY_IN_PROGRESS,IDEMPOTENCY_KEY_REUSED : IDEMPOTENCY_KEY_REUSED,INTERNAL_ERROR : INTERNAL_ERROR",
+        "current": {
+          "text": "Todos",
+          "value": ".*"
+        },
+        "options": [
+          {
+            "text": "Todos",
+            "value": ".*",
+            "selected": true
+          },
+          {
+            "text": "VALIDATION_ERROR",
+            "value": "VALIDATION_ERROR",
+            "selected": false
+          },
+          {
+            "text": "NOT_FOUND",
+            "value": "NOT_FOUND",
+            "selected": false
+          },
+          {
+            "text": "SEAT_UNAVAILABLE",
+            "value": "SEAT_UNAVAILABLE",
+            "selected": false
+          },
+          {
+            "text": "VERSION_MISMATCH",
+            "value": "VERSION_MISMATCH",
+            "selected": false
+          },
+          {
+            "text": "PRECONDITION_REQUIRED",
+            "value": "PRECONDITION_REQUIRED",
+            "selected": false
+          },
+          {
+            "text": "IDEMPOTENCY_KEY_IN_PROGRESS",
+            "value": "IDEMPOTENCY_KEY_IN_PROGRESS",
+            "selected": false
+          },
+          {
+            "text": "IDEMPOTENCY_KEY_REUSED",
+            "value": "IDEMPOTENCY_KEY_REUSED",
+            "selected": false
+          },
+          {
+            "text": "INTERNAL_ERROR",
+            "value": "INTERNAL_ERROR",
+            "selected": false
+          }
+        ],
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "name": "trace_id",
+        "label": "trace_id",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [
+          {
+            "text": "",
+            "value": "",
+            "selected": true
+          }
+        ]
+      },
+      {
+        "name": "reservation_id",
+        "label": "reservationId",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [
+          {
+            "text": "",
+            "value": "",
+            "selected": true
+          }
+        ]
+      },
+      {
+        "name": "event_id",
+        "label": "eventId",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [
+          {
+            "text": "",
+            "value": "",
+            "selected": true
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Requisições",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" [$__range]))",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "textMode": "value",
+        "text": {
+          "titleSize": 12,
+          "valueSize": 28
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Com 4xx",
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | status=~\"4..\" [$__range]))",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "textMode": "value",
+        "text": {
+          "titleSize": 12,
+          "valueSize": 28
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Com 5xx",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | status=~\"5..\" [$__range]))",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "textMode": "value",
+        "text": {
+          "titleSize": 12,
+          "valueSize": 28
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "p50",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.5, {service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | unwrap durationMs [$__range]) by (service_name)",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "noValue": "-",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "textMode": "value",
+        "text": {
+          "titleSize": 12,
+          "valueSize": 28
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "p95",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.95, {service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | unwrap durationMs [$__range]) by (service_name)",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "noValue": "-",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "textMode": "value",
+        "text": {
+          "titleSize": 12,
+          "valueSize": 28
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "p99",
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.99, {service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | unwrap durationMs [$__range]) by (service_name)",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "noValue": "-",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "textMode": "value",
+        "text": {
+          "titleSize": 12,
+          "valueSize": 28
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Por rota e status",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 9
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (method, route, status) (count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" [$__range]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.5, {service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | unwrap durationMs [$__range]) by (method, route, status)",
+          "queryType": "instant"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.95, {service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | unwrap durationMs [$__range]) by (method, route, status)",
+          "queryType": "instant"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.99, {service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | unwrap durationMs [$__range]) by (method, route, status)",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "method": 0,
+              "route": 1,
+              "status": 2,
+              "Value #A": 3,
+              "Value #B": 4,
+              "Value #C": 5,
+              "Value #D": 6
+            },
+            "renameByName": {
+              "method": "método",
+              "route": "rota",
+              "status": "status",
+              "Value #A": "requisições",
+              "Value #B": "p50",
+              "Value #C": "p95",
+              "Value #D": "p99"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "0"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "método"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "-"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "rota"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "-"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "status"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "-"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "requisições"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p50"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p99"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "requisições",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 1,
+      "type": "bargauge",
+      "title": "Distribuição de latência",
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 9
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | durationMs >= 0 | durationMs < 25 [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "0–25 ms"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | durationMs >= 25 | durationMs < 50 [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "25–50 ms"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | durationMs >= 50 | durationMs < 100 [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "50–100 ms"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | durationMs >= 100 | durationMs < 250 [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "100–250 ms"
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | durationMs >= 250 | durationMs < 500 [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "250–500 ms"
+        },
+        {
+          "refId": "F",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | durationMs >= 500 | durationMs < 1000 [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "500–1000 ms"
+        },
+        {
+          "refId": "G",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | durationMs >= 1000 [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "≥ 1000 ms"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "0–25 ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "25–50 ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "50–100 ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "D"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "100–250 ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "E"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "250–500 ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "F"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "500–1000 ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "G"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "≥ 1000 ms"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Por código de erro",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (code) (count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | code!=\"\" [$__range]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.95, {service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | code!=\"\" | unwrap durationMs [$__range]) by (code)",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "code": 0,
+              "Value #A": 1,
+              "Value #B": 2
+            },
+            "renameByName": {
+              "code": "código",
+              "Value #A": "requisições",
+              "Value #B": "p95"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "0"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "código"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "-"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "requisições"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "requisições",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Por Event",
+      "gridPos": {
+        "x": 8,
+        "y": 13,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (eventId) (count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | eventId!=\"\" [$__range]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (eventId) (count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | eventId!=\"\" | status=~\"4..\" [$__range]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.95, {service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | eventId!=\"\" | unwrap durationMs [$__range]) by (eventId)",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "eventId": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3
+            },
+            "renameByName": {
+              "eventId": "eventId",
+              "Value #A": "requisições",
+              "Value #B": "erros 4xx",
+              "Value #C": "p95"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "0"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "eventId"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "-"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "requisições"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "erros 4xx"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "requisições",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Por réplica",
+      "gridPos": {
+        "x": 16,
+        "y": 13,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (replica) (count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" [$__range]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (replica) (count_over_time({service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | status=~\"5..\" [$__range]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.95, {service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\" | unwrap durationMs [$__range]) by (replica)",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "replica": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3
+            },
+            "renameByName": {
+              "replica": "réplica",
+              "Value #A": "requisições",
+              "Value #B": "erros 5xx",
+              "Value #C": "p95"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "0"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "réplica"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "-"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "requisições"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "erros 5xx"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "requisições",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Cada requisição (o trace_id abre o trace da requisição em Transações)",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 14
+      },
+      "description": "As 500 mais recentes do período. eventId e reservationId aparecem quando a requisição trata de um.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{service_name=\"api\"} | route=~\"$route\" | method=~\"$method\" | status=~\"$status\" | code=~\"$code\" | trace_id=~\".*$trace_id.*\" | reservationId=~\".*$reservation_id.*\" | eventId=~\".*$event_id.*\" | route!=\"\"",
+          "queryType": "range",
+          "maxLines": 500
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "auto",
+            "replace": false
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Time",
+                "method",
+                "route",
+                "status",
+                "code",
+                "durationMs",
+                "eventId",
+                "reservationId",
+                "replica",
+                "trace_id"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "method": 1,
+              "route": 2,
+              "status": 3,
+              "code": 4,
+              "durationMs": 5,
+              "eventId": 6,
+              "reservationId": 7,
+              "replica": 8,
+              "trace_id": 9
+            },
+            "renameByName": {
+              "Time": "hora",
+              "method": "método",
+              "route": "rota",
+              "status": "status",
+              "code": "código",
+              "durationMs": "ms",
+              "eventId": "eventId",
+              "reservationId": "reservationId",
+              "replica": "réplica",
+              "trace_id": "trace_id"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "-"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "trace_id"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Abrir o trace",
+                    "url": "/d/seat-transactions?${__url_time_range}&var-trace_id=${__value.raw}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ms"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "hora",
+            "desc": true
+          }
+        ]
+      }
+    }
+  ]
+}

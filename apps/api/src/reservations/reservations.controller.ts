@@ -1,6 +1,8 @@
-import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
 import { CreateReservation, GetReservation, type ReservationView } from '@seat/core';
 import { activeTraceparent } from '@seat/infra';
+import type { Response } from 'express';
+import { identify } from '../http/route';
 import { parse } from '../http/validation';
 import { idempotencyKeySchema, reservationCreateSchema } from './reservation-schemas';
 
@@ -44,28 +46,29 @@ export class ReservationsController {
   @HttpCode(201)
   async create(
     @Param('eventId') eventId: string,
-    @Headers('idempotency-key') key: string | undefined,
-    @Headers('traceparent') traceparent: string | undefined,
+    @Headers() headers: Record<string, string | undefined>,
     @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    const idempotencyKey = parse(idempotencyKeySchema, key);
+    identify(res, { eventId });
+    const { traceparent } = headers;
+    const idempotencyKey = parse(idempotencyKeySchema, headers['idempotency-key']);
     const { seatIds } = parse(reservationCreateSchema, body);
-    return toBody(
-      await this.createReservation.execute(
-        // The span of this request, which already continues the caller's trace; with no
-        // telemetry, what the caller sent.
-        {
-          eventId,
-          seatIds,
-          traceparent: activeTraceparent() ?? validTraceparent(traceparent),
-        },
-        idempotencyKey,
-      ),
+    const reservation = await this.createReservation.execute(
+      // The span of this request, which already continues the caller's trace; with no
+      // telemetry, what the caller sent.
+      { eventId, seatIds, traceparent: activeTraceparent() ?? validTraceparent(traceparent) },
+      idempotencyKey,
     );
+    identify(res, { reservationId: reservation.id });
+    return toBody(reservation);
   }
 
   @Get('reservations/:id')
-  async get(@Param('id') id: string) {
-    return toBody(await this.getReservation.execute(id));
+  async get(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    identify(res, { reservationId: id });
+    const reservation = await this.getReservation.execute(id);
+    identify(res, { eventId: reservation.eventId });
+    return toBody(reservation);
   }
 }
