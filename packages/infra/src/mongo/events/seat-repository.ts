@@ -44,15 +44,6 @@ export class MongoSeatRepository implements SeatRepository {
     return seatIds.filter((seatId) => !held.has(seatId));
   }
 
-  async firstUnavailable(eventId: string, seatIds: string[]): Promise<string | undefined> {
-    const docs = await this.seats
-      .find({ eventId: toUuid(eventId), seatId: { $in: seatIds }, status: { $ne: 'AVAILABLE' } })
-      .project<Pick<SeatDocument, 'seatId'>>({ _id: 0, seatId: 1 })
-      .toArray();
-    const taken = new Set(docs.map((doc) => doc.seatId));
-    return seatIds.find((seatId) => taken.has(seatId));
-  }
-
   async sell(reservationId: string): Promise<void> {
     await this.seats.updateMany(
       { reservationId: toUuid(reservationId), status: 'HELD' },
