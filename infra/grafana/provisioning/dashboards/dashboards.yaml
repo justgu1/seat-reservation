@@ -1,0 +1,10 @@
+# The dashboards are the JSON files in infra/grafana/dashboards: edit them there, not in the UI.
+apiVersion: 1
+
+providers:
+  - name: seat-reservation
+    folder: Seat Reservation
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

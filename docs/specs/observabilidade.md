@@ -76,7 +76,7 @@ A aplicação envia métricas, logs e traces para o Collector; o Grafana sobe j�
 4. Mensagem do outbox pendente há mais de 30 s.
 5. Fila `payment` sem consumidor.
 
-**Acesso**: leitura anônima habilitada; login de administrador documentado no README.
+**Acesso**: sem leitura anônima; login de administrador documentado no README.
 
 ## Decisões de teste
 
@@ -91,6 +91,6 @@ Notificação externa de alertas, retenção de longo prazo, profiling, alta dis
 ## Notas
 
 - A validar na implementação: se a Visão geral cabe sem scroll no Grafana real; se o Tempo 3.x responde o tempo por passo por TraceQL metrics (só dados recentes); se as métricas por fila exigidas pelos alertas 3 e 5 saem do plugin na configuração padrão.
-- A leitura anônima é proposta desta spec: o enunciado aceita acesso anônimo ou login documentado.
+- O enunciado aceita acesso anônimo ou login documentado; ficou o login.
 - Os limiares dos alertas são ajustados nos testes.
 - O protótipo visual está na branch `prototype/dashboard-grafana`, que não é mesclada.

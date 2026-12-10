@@ -43,6 +43,8 @@ export interface Stack {
   startWorker: (settings?: Settings, gateway?: PaymentGateway, log?: Log) => Promise<Worker>;
   /** Why a reservation is CANCELLED, read from MongoDB: the API does not expose it. */
   cancellationReasonOf: (reservationId: string) => Promise<string | null>;
+  /** How many times the gateway was asked to pay it: counted before it answers. */
+  paymentAttemptsOf: (reservationId: string) => Promise<number>;
   stop: () => Promise<void>;
 }
 
@@ -59,6 +61,15 @@ export async function startStack(holdTtlSeconds = 120): Promise<Stack> {
   await app.init();
   const server = app.getHttpServer() as Parameters<typeof request>[0];
   const workers: Worker[] = [];
+  const documentOf = async (reservationId: string) => {
+    const client = createMongoClient(mongoUri(mongo));
+    try {
+      const all = await client.db().collection('reservations').find().toArray();
+      return all.find((r) => (r._id as { toHexString(): string }).toHexString() === reservationId);
+    } finally {
+      await client.close();
+    }
+  };
 
   return {
     mongo,
@@ -81,16 +92,12 @@ export async function startStack(holdTtlSeconds = 120): Promise<Stack> {
       return worker;
     },
     cancellationReasonOf: async (reservationId) => {
-      const client = createMongoClient(mongoUri(mongo));
-      try {
-        const all = await client.db().collection('reservations').find().toArray();
-        const found = all.find(
-          (r) => (r._id as { toHexString(): string }).toHexString() === reservationId,
-        );
-        return (found?.cancellationReason as string | null | undefined) ?? null;
-      } finally {
-        await client.close();
-      }
+      const found = await documentOf(reservationId);
+      return (found?.cancellationReason as string | null | undefined) ?? null;
+    },
+    paymentAttemptsOf: async (reservationId) => {
+      const found = await documentOf(reservationId);
+      return (found?.paymentAttempts as number | undefined) ?? 0;
     },
     stop: async () => {
       await Promise.all(workers.map((worker) => worker.stop()));

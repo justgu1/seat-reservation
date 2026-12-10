@@ -1,0 +1,134 @@
+# The alerts of docs/specs/observabilidade.md, on symptoms. They only show in Grafana: no external
+# notification.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: seat-reservation
+    folder: Seat Reservation
+    interval: 10s
+    rules:
+      - uid: seat-5xx
+        title: '5xx acima de 1%'
+        condition: C
+        for: 30s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: 'Mais de 1% das requisições responderam 5xx no último minuto.'
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: '(sum(rate(http_server_request_duration_seconds_count{service_name="api", http_route!="", http_response_status_code=~"5.."}[1m])) or vector(0)) / (sum(rate(http_server_request_duration_seconds_count{service_name="api", http_route!=""}[1m])) > 0)'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.01] }
+
+      - uid: seat-latency
+        title: 'p95 de rota acima de 1 s'
+        condition: C
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: 'p95 acima de 1 s em {{ .Labels.http_request_method }} {{ .Labels.http_route }}.'
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: 'histogram_quantile(0.95, sum by (le, http_request_method, http_route) (rate(http_server_request_duration_seconds_bucket{service_name="api", http_route!=""}[1m])))'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [1] }
+
+      - uid: seat-dlq
+        title: 'Mensagem na payment.dlq'
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: 'Há pagamento na DLQ: ele só sai de lá à mão.'
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: 'sum(rabbitmq_detailed_queue_messages{queue="payment.dlq"})'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+
+      - uid: seat-outbox
+        title: 'Outbox pendente há mais de 30 s'
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: 'O relay não está publicando: confira o RabbitMQ e os workers.'
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: 'max(last_over_time(outbox_oldest_pending_age_seconds[1m]))'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [30] }
+
+      - uid: seat-consumers
+        title: 'Fila payment sem consumidor'
+        condition: C
+        for: 30s
+        noDataState: Alerting
+        execErrState: Error
+        annotations:
+          summary: 'Nenhum worker consome a fila payment (ou o RabbitMQ está fora).'
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: 'sum(rabbitmq_detailed_queue_consumers{queue="payment"}) or vector(0)'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
