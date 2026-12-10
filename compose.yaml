@@ -228,7 +228,7 @@ services:
       GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
       # What is seen right after signing in.
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/visao-geral.json
-      GOMEMLIMIT: 400MiB
+      GOMEMLIMIT: 600MiB
     volumes:
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infra/grafana/dashboards:/etc/grafana/dashboards:ro
@@ -237,7 +237,7 @@ services:
       - prometheus
       - loki
       - tempo
-    mem_limit: 512m
+    mem_limit: 768m
     restart: unless-stopped
 
 volumes:

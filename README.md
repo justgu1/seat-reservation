@@ -173,6 +173,14 @@ A aplicação fala só OTLP, com o OpenTelemetry Collector; trocar um backend é
 
 Os ids não são label de métrica, para não explodir a cardinalidade: o que é por Event ou por Reservation sai dos logs e dos traces.
 
+## Medição no limite de recursos
+
+Clone limpo, `up` com 3 APIs e 2 workers, e **todos os containers, k6 incluído, presos a 2 CPUs** de uma máquina de 4 com 7 GB (WSL). Não é um Codespace de 2 cores, só se aproxima dele.
+
+- `double-booking`, `lost-update`, `idempotency` e `chaos.sh` passam; nenhum `5xx` nem `429`.
+- Nenhum container reiniciou nem foi morto por falta de memória. Os picos somados ficaram perto de 2,6 GB.
+- `load.js`: 11.589 requisições sem falha, p50 de 240 ms, **p95 de 3,6 s e p99 de 17 s**, com 568 iterações descartadas pelo k6. Com 2 CPUs divididas com a observabilidade e o gerador de carga, a latência não se sustenta no pico de 150 req/s.
+
 ## Limitações conhecidas
 
 - **Sem alta disponibilidade.** MongoDB, RabbitMQ e observabilidade têm uma instância: perder o container do banco é perder os dados até ele voltar.
