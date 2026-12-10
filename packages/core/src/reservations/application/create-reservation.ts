@@ -47,6 +47,8 @@ export class CreateReservation {
     const replay = await this.replay(idempotencyKey, fingerprint);
     if (replay) return replay;
     await this.requireKnownSeats(request);
+    const raced = await this.refuseTaken(request, idempotencyKey, fingerprint);
+    if (raced) return raced;
     try {
       const reservation = await this.reserve(request, idempotencyKey, fingerprint);
       this.deps.observer.created(reservation);
@@ -54,8 +56,8 @@ export class CreateReservation {
     } catch (error) {
       if (!(error instanceof IdempotencyKeyTaken)) throw error;
       // Another request committed the key between our look and our write.
-      const raced = await this.replay(idempotencyKey, fingerprint);
-      if (raced) return raced;
+      const committed = await this.replay(idempotencyKey, fingerprint);
+      if (committed) return committed;
       throw new DomainError('IDEMPOTENCY_KEY_IN_PROGRESS', 'Requisição em processamento');
     }
   }
@@ -83,6 +85,24 @@ export class CreateReservation {
     if (unknown) throw new DomainError('VALIDATION_ERROR', `Assento ${unknown} não existe`);
   }
 
+  /**
+   * The cheap refusal of a taken seat: under dispute most requests lose, and a transaction that
+   * only rolls back costs writes and write conflicts. The hold inside the transaction is still
+   * what guarantees the rule. A seat may be taken by this very request, sent twice: then the key
+   * is committed with it, and the answer is the replay.
+   */
+  private async refuseTaken(
+    { eventId, seatIds }: ReservationRequest,
+    key: string,
+    fingerprint: string,
+  ): Promise<ReservationView | null> {
+    const taken = await this.deps.seats.firstUnavailable(eventId, seatIds);
+    if (!taken) return null;
+    const replay = await this.replay(key, fingerprint);
+    if (replay) return replay;
+    throw unavailableSeat(taken);
+  }
+
   /** All the seats are held for the new reservation, or none: any failure rolls everything back. */
   private reserve(
     request: ReservationRequest,
@@ -104,11 +124,14 @@ export class CreateReservation {
         createdAt: reservation.createdAt,
       });
       const [unavailable] = await seats.hold(request.eventId, request.seatIds, reservation.id);
-      if (unavailable)
-        throw new DomainError('SEAT_UNAVAILABLE', `Assento ${unavailable} indisponível`);
+      if (unavailable) throw unavailableSeat(unavailable);
       await reservations.insert(reservation);
       await outbox.add(reservationCreated(ids.next(), reservation));
       return reservation;
     });
   }
+}
+
+function unavailableSeat(seatId: string): DomainError {
+  return new DomainError('SEAT_UNAVAILABLE', `Assento ${seatId} indisponível`);
 }

@@ -9,6 +9,8 @@ export interface SeatRepository {
    * Seats already held stay so; the caller rolls the transaction back. Inside `UnitOfWork.run`.
    */
   hold(eventId: string, seatIds: string[], reservationId: string): Promise<string[]>;
+  /** The first of the requested seats that is not AVAILABLE, in request order, if any. */
+  firstUnavailable(eventId: string, seatIds: string[]): Promise<string | undefined>;
   /** HELD by the reservation → SOLD, for good. Inside `UnitOfWork.run`. */
   sell(reservationId: string): Promise<void>;
   /** HELD by the reservation → AVAILABLE, with no reservation. Inside `UnitOfWork.run`. */
