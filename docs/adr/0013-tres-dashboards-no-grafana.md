@@ -34,6 +34,8 @@ Os identificadores continuam fora dos labels de métrica: agregados por Event ou
 
 - São quatro arquivos JSON para manter, e a visão completa e a compacta repetem consultas.
 - O protótipo tem bordas e caixas em volta de cada etapa que o tema do Grafana não permite reproduzir; vale a organização e os dados, não o desenho.
-- A validar na implementação: se a visão geral cabe sem scroll no Grafana real, e se o Tempo 3.x responde o tempo por passo (TraceQL metrics, só sobre dados recentes).
+- Validado na implementação: a visão geral completa cabe sem scroll em 1920×1080, com `autofitpanels`.
+- Validado na implementação: o Tempo 3.1.1, com a configuração padrão, responde o tempo por passo por TraceQL metrics em janelas de até 24 h (a retenção da stack), então não foi preciso alternativa. Os filtros do dashboard não valem para esse painel: os spans do caminho não têm `eventId`.
+- A compacta rola em telas com menos de ~1000 px de altura. O Grafana esconde o minigráfico em painéis baixos, e entre perder o minigráfico e rolar a tela, ficou rolar.
 
 O protótipo, com dados simulados, está na branch `prototype/dashboard-grafana`, que não é mesclada.

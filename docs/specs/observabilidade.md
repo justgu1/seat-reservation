@@ -90,7 +90,8 @@ Notificação externa de alertas, retenção de longo prazo, profiling, alta dis
 
 ## Notas
 
-- A validar na implementação: se a Visão geral cabe sem scroll no Grafana real; se o Tempo 3.x responde o tempo por passo por TraceQL metrics (só dados recentes); se as métricas por fila exigidas pelos alertas 3 e 5 saem do plugin na configuração padrão.
+- Validado: a Visão geral cabe sem scroll no Grafana real e o Tempo 3.1 responde o tempo por passo por TraceQL metrics ([ADR 0013](../adr/0013-tres-dashboards-no-grafana.md)).
+- A validar na implementação: se as métricas por fila exigidas pelos alertas 3 e 5 saem do plugin na configuração padrão.
 - O enunciado aceita acesso anônimo ou login documentado; ficou o login.
 - Os limiares dos alertas são ajustados nos testes.
 - O protótipo visual está na branch `prototype/dashboard-grafana`, que não é mesclada.
